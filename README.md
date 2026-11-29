@@ -77,7 +77,7 @@ Projects are registered with Takopi inside the VM, not in `config.toml`. Either 
 
 Send `/topic <alias> @<branch>` in the forum: Takopi creates a new topic named after it and binds it. A topic you create by hand in Telegram stays unbound until you send `/ctx set <alias> @<branch>` in it. `/ctx` shows the binding, `/new` resets the topic's session.
 
-Inside the VM (user `agent`, passwordless sudo, so sessions can install packages themselves): GitHub CLI `gh`, GitLab CLI `glab`, Java + SDKMAN, Node LTS + pnpm, Playwright (Chromium, also on `PATH` as `chromium`), Go, Python + uv, Claude Code, Takopi (systemd service `takopi`, working directory `~/work`).
+Inside the VM (user `agent`, passwordless sudo, so sessions can install packages themselves): GitHub CLI `gh`, GitLab CLI `glab`, Java + SDKMAN, Node LTS + pnpm, Playwright CLI with the system libraries for Chromium (no browsers preinstalled: sessions run `playwright install chromium`, which puts them into their own `~/.cache/ms-playwright`), Go, Python + uv, Claude Code, Takopi (systemd service `takopi`, working directory `~/work`).
 
 Provisioning installs from signed apt repositories wherever possible and does not pipe downloaded install scripts into a shell:
 

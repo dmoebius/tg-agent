@@ -98,19 +98,22 @@ glab_install() {
 glab_install
 set -x
 
-# pnpm and Playwright from the npm registry (no current apt packages;
-# Ubuntu's Chromium is a snap). Browsers are shared system-wide.
+# pnpm and the Playwright CLI from the npm registry (no current apt packages;
+# Ubuntu's Chromium is a snap). Browsers are not preinstalled: sessions run
+# `playwright install chromium` themselves, into their own writable
+# ~/.cache/ms-playwright, and can update them. Only the system libraries the
+# browsers need are installed here, as root.
 cat >/etc/profile.d/tg-agent.sh <<'EOT'
-export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
 export PATH=$PATH:$HOME/go/bin:$HOME/.local/bin
 EOT
-export PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers
 npm install -g pnpm playwright
-playwright install --with-deps chromium
-chmod -R a+rX /opt/pw-browsers
-# The browser binaries sit in versioned subdirectories (chromium-<rev>/chrome-linux*/),
-# so put the newest Chromium on PATH via a stable symlink instead.
-ln -sfn "$(ls -d /opt/pw-browsers/chromium-[0-9]*/chrome-linux*/chrome | sort -V | tail -1)" /usr/local/bin/chromium
+playwright install-deps chromium
+# Earlier versions shared read-only browsers in /opt/pw-browsers, with the
+# newest Chromium linked to /usr/local/bin/chromium; remove both.
+if [ -L /usr/local/bin/chromium ] && [[ $(readlink /usr/local/bin/chromium) == /opt/pw-browsers/* ]]; then
+  rm /usr/local/bin/chromium
+fi
+rm -rf /opt/pw-browsers
 
 # SDKMAN + Java (kept by choice: manages any JDK, Gradle, Maven version)
 as_agent '[ -d ~/.sdkman ] || curl -s https://get.sdkman.io | bash'
