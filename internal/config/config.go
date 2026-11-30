@@ -40,6 +40,8 @@ type VM struct {
 	Network    string `toml:"network"`
 	OSVariant  string `toml:"os_variant"`
 	DataDir    string `toml:"data_dir"`
+	// Autostart makes libvirt start the VM when the Host boots.
+	Autostart bool `toml:"autostart"`
 }
 
 func Dir() string {
@@ -57,7 +59,7 @@ func Path() string { return filepath.Join(Dir(), "config.toml") }
 func Load() (*Config, error) {
 	p := Path()
 	if _, err := os.Stat(p); errors.Is(err, os.ErrNotExist) {
-		c := &Config{}
+		c := newConfig()
 		c.applyDefaults()
 		return c, nil
 	}
@@ -65,12 +67,18 @@ func Load() (*Config, error) {
 }
 
 func LoadFile(p string) (*Config, error) {
-	c := &Config{}
+	c := newConfig()
 	if _, err := toml.DecodeFile(p, c); err != nil {
 		return nil, fmt.Errorf("%s: %w", p, err)
 	}
 	c.applyDefaults()
 	return c, nil
+}
+
+// newConfig returns a Config with the defaults applyDefaults cannot tell
+// from an explicit zero value: decoding a file keeps them for missing keys.
+func newConfig() *Config {
+	return &Config{VM: VM{Autostart: true}}
 }
 
 // Save writes the config with mode 0600 (it contains the bot token).

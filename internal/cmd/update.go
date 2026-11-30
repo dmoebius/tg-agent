@@ -9,9 +9,9 @@ import (
 )
 
 // Update writes the resource flags f to the Config, then brings the VM in
-// line with the Config: it grows the disk, sets CPUs and memory, pushes the
-// Telegram settings into Takopi's config, re-runs the provisioning, restarts
-// Takopi and, after confirmation, restarts the VM if CPUs or memory changed.
+// line with the Config: it grows the disk, sets CPUs and memory and whether
+// the VM starts with the Host, pushes the Telegram settings into Takopi's
+// config, re-runs the provisioning, restarts Takopi and, after confirmation, restarts the VM if CPUs or memory changed.
 // The VM must be running.
 func Update(ctx context.Context, f ResourceFlags) error {
 	m, err := setup(ctx)
@@ -62,6 +62,9 @@ func Update(ctx context.Context, f ResourceFlags) error {
 		if err := m.SetCPUsMemory(ctx, next, want); err != nil {
 			return err
 		}
+	}
+	if err := applyAutostart(ctx, m); err != nil {
+		return err
 	}
 	if err := c.Update(ctx, m.Cfg.Telegram); err != nil {
 		return err

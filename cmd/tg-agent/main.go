@@ -65,7 +65,10 @@ until it is provisioned and Takopi runs.
 
 When it creates the VM, it asks for its CPUs, memory and disk size, offering
 the config's values, and saves the answers to the config; without a terminal it
-uses the config's values. To change them later, use "tg-agent update".`,
+uses the config's values. To change them later, use "tg-agent update".
+
+It also makes libvirt start the VM when the host boots, unless autostart =
+false in [vm] of the config.`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return cmd.Start(c.Context()) },
 	}
@@ -99,9 +102,10 @@ interrupted. Fails if the VM is not running; use "tg-agent start" then.`,
 		Use:   "update [--cpus N] [--memory SIZE] [--disk SIZE]",
 		Short: "Apply the config to the VM, re-run provisioning (install and upgrade tools), restart Takopi",
 		Long: `Writes the given resource flags to the config, then brings the running VM in
-line with the config: grows its disk, sets its CPUs and memory, pushes the
-Telegram settings into Takopi's config, re-runs the provisioning (apt upgrade,
-installs new tools, upgrades Claude, Takopi etc.) and restarts Takopi.
+line with the config: grows its disk, sets its CPUs and memory and whether it
+starts when the host boots (autostart in [vm]), pushes the Telegram settings
+into Takopi's config, re-runs the provisioning (apt upgrade, installs new
+tools, upgrades Claude, Takopi etc.) and restarts Takopi.
 
 Values changed by hand in the config are applied as well, so "tg-agent update"
 without flags reconciles the VM with the config.
