@@ -102,7 +102,7 @@ interrupted. Fails if the VM is not running; use "tg-agent start" then.`,
 		autostart bool
 	)
 	update := &cobra.Command{
-		Use:   "update [--cpus N] [--memory SIZE] [--disk SIZE] [--autostart[=false]]",
+		Use:   "update [--cpus N] [--memory SIZE] [--data-disk SIZE] [--system-disk SIZE] [--autostart[=false]]",
 		Short: "Apply the config to the VM, re-run provisioning (install and upgrade tools), restart Takopi",
 		Long: `Writes the given flags to the config, then brings the running VM in
 line with the config: grows its disks, sets its CPUs and memory and whether it
@@ -116,12 +116,17 @@ workspace, logins and sessions) moves onto it when the VM restarts.
 Values changed by hand in the config are applied as well, so "tg-agent update"
 without flags reconciles the VM with the config.
 
-  --cpus N       number of CPUs, at most the host's
-  --memory SIZE  memory, e.g. 16G or 16384M; a plain number means GiB
-  --disk SIZE    size of the data disk (/home), e.g. 100G; a plain number
-                 means GiB. It only grows, inside the VM at once.
-  --autostart    start the VM when the host boots (the default);
-                 --autostart=false turns that off.
+  --cpus N            number of CPUs, at most the host's
+  --memory SIZE       memory, e.g. 16G or 16384M; a plain number means GiB
+  --data-disk SIZE    size of the data disk (/home: workspace, logins,
+                      sessions), e.g. 100G; a plain number means GiB
+  --system-disk SIZE  size of the system disk (Ubuntu and the tools),
+                      e.g. 40G; a plain number means GiB
+  --autostart         start the VM when the host boots (the default);
+                      --autostart=false turns that off.
+
+Both disks only grow, independently of each other; the VM uses the new space
+at once. --disk is the former name of --data-disk.
 
 New CPUs and memory, and moving /home to the data disk, take effect when the
 VM restarts. update shows what changes and asks whether to restart the VM now
@@ -137,7 +142,10 @@ change takes effect on the next start of the VM.`,
 	}
 	update.Flags().IntVar(&upd.CPUs, "cpus", 0, "number of CPUs")
 	update.Flags().StringVar(&upd.Memory, "memory", "", "memory, e.g. 16G (plain number: GiB)")
-	update.Flags().StringVar(&upd.Disk, "disk", "", "data disk size (/home), e.g. 100G (plain number: GiB); can only grow")
+	update.Flags().StringVar(&upd.DataDisk, "data-disk", "", "data disk size (/home), e.g. 100G (plain number: GiB); can only grow")
+	update.Flags().StringVar(&upd.SystemDisk, "system-disk", "", "system disk size, e.g. 40G (plain number: GiB); can only grow")
+	update.Flags().StringVar(&upd.DataDisk, "disk", "", "former name of --data-disk")
+	_ = update.Flags().MarkDeprecated("disk", "use --data-disk")
 	update.Flags().BoolVar(&autostart, "autostart", false, "start the VM when the host boots; --autostart=false turns it off (not given: keep the config's value)")
 
 	shell := &cobra.Command{

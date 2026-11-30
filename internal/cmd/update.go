@@ -35,6 +35,11 @@ func Update(ctx context.Context, f UpdateFlags) error {
 	if err := checkResources(v, next.DiskGB); err != nil {
 		return err
 	}
+	// A Config value below the system disk's size is fine (e.g. the single
+	// disk of an older VM), but asking for it explicitly is a mistake.
+	if f.SystemDisk != "" && v.SystemDiskGB < next.SystemDiskGB {
+		return fmt.Errorf("--system-disk %d GiB: the system disk already has %d GiB and cannot shrink", v.SystemDiskGB, next.SystemDiskGB)
+	}
 	if v != m.Cfg.VM {
 		m.Cfg.VM = v
 		if err := m.Cfg.Save(); err != nil {

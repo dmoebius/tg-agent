@@ -30,9 +30,9 @@ Without flags it only reports.
 
 `--fix` also repairs what it can: starts a stopped VM, removes a webhook, lets the VM's traffic through Docker's firewall on the Host (asks for your sudo password; every sudo command is printed before it runs) and restarts Takopi. Exits with status 1 if problems remain.
 
-### `tg-agent update [--cpus N] [--memory SIZE] [--disk SIZE] [--autostart[=false]]`
+### `tg-agent update [--cpus N] [--memory SIZE] [--data-disk SIZE] [--system-disk SIZE] [--autostart[=false]]`
 
-Writes the flags to the Config, then brings the running VM in line with the Config: attaches a data disk if the VM has none yet (see [Data disk](#data-disk)), grows the disks, sets CPUs and memory and autostart, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. `--disk` is the data disk; it only grows, and the VM uses the new space at once. `--autostart=false` stops the VM from starting when the Host boots, `--autostart` turns it back on (see [Autostart](#autostart)).
+Writes the flags to the Config, then brings the running VM in line with the Config: attaches a data disk if the VM has none yet (see [Data disk](#data-disk)), grows the disks, sets CPUs and memory and autostart, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. `--data-disk` (`/home`) and `--system-disk` (Ubuntu and the tools) set the two disks independently; both only grow, and the VM uses the new space at once. `--disk` is the former name of `--data-disk` and still works. `--autostart=false` stops the VM from starting when the Host boots, `--autostart` turns it back on (see [Autostart](#autostart)).
 
 New CPUs and memory, and moving `/home` to a new data disk, need a restart of the VM: `update` shows old and new values and asks before restarting (running Sessions are interrupted); without a terminal it refuses, and the change takes effect on the next `restart` (or `stop` and `start`).
 

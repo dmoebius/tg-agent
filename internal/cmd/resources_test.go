@@ -12,8 +12,8 @@ func TestUpdateFlagsApply(t *testing.T) {
 	if err != nil || got != v {
 		t.Fatalf("no flags changed the Config: %+v %v", got, err)
 	}
-	got, err = UpdateFlags{CPUs: 6, Memory: "16G", Disk: "100"}.apply(v)
-	want := config.VM{CPUs: 6, MemoryMB: 16384, DiskGB: 100, Network: "default"}
+	got, err = UpdateFlags{CPUs: 6, Memory: "16G", DataDisk: "100", SystemDisk: "40G"}.apply(v)
+	want := config.VM{CPUs: 6, MemoryMB: 16384, DiskGB: 100, SystemDiskGB: 40, Network: "default"}
 	if err != nil || got != want {
 		t.Fatalf("got %+v %v, want %+v", got, err, want)
 	}

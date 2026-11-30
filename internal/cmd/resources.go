@@ -14,10 +14,11 @@ import (
 // UpdateFlags are update's flags for the VM's resources and autostart. Zero
 // values are not set and keep the Config's value.
 type UpdateFlags struct {
-	CPUs      int
-	Memory    string // e.g. "16G"; a plain number means GiB
-	Disk      string // e.g. "100G"; a plain number means GiB
-	Autostart *bool  // nil: not set
+	CPUs       int
+	Memory     string // e.g. "16G"; a plain number means GiB
+	DataDisk   string // e.g. "100G"; a plain number means GiB
+	SystemDisk string // e.g. "40G"; a plain number means GiB
+	Autostart  *bool  // nil: not set
 }
 
 // apply returns v with the flags set in f.
@@ -31,9 +32,14 @@ func (f UpdateFlags) apply(v config.VM) (config.VM, error) {
 			return v, fmt.Errorf("--memory: %w", err)
 		}
 	}
-	if f.Disk != "" {
-		if v.DiskGB, err = config.ParseDisk(f.Disk); err != nil {
-			return v, fmt.Errorf("--disk: %w", err)
+	if f.DataDisk != "" {
+		if v.DiskGB, err = config.ParseDisk(f.DataDisk); err != nil {
+			return v, fmt.Errorf("--data-disk: %w", err)
+		}
+	}
+	if f.SystemDisk != "" {
+		if v.SystemDiskGB, err = config.ParseDisk(f.SystemDisk); err != nil {
+			return v, fmt.Errorf("--system-disk: %w", err)
 		}
 	}
 	if f.Autostart != nil {
