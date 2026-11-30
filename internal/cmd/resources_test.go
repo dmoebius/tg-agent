@@ -6,18 +6,26 @@ import (
 	"github.com/dmoebius/tg-agent/internal/config"
 )
 
-func TestResourceFlagsApply(t *testing.T) {
+func TestUpdateFlagsApply(t *testing.T) {
 	v := config.VM{CPUs: 4, MemoryMB: 8192, DiskGB: 60, Network: "default"}
-	got, err := ResourceFlags{}.apply(v)
+	got, err := UpdateFlags{}.apply(v)
 	if err != nil || got != v {
 		t.Fatalf("no flags changed the Config: %+v %v", got, err)
 	}
-	got, err = ResourceFlags{CPUs: 6, Memory: "16G", Disk: "100"}.apply(v)
+	got, err = UpdateFlags{CPUs: 6, Memory: "16G", Disk: "100"}.apply(v)
 	want := config.VM{CPUs: 6, MemoryMB: 16384, DiskGB: 100, Network: "default"}
 	if err != nil || got != want {
 		t.Fatalf("got %+v %v, want %+v", got, err, want)
 	}
-	if _, err := (ResourceFlags{Memory: "lots"}).apply(v); err == nil {
+	off := false
+	got, err = UpdateFlags{Autostart: &off}.apply(config.VM{Autostart: true})
+	if err != nil || got.Autostart {
+		t.Fatalf("--autostart=false not applied: %+v %v", got, err)
+	}
+	if got, _ := (UpdateFlags{}).apply(config.VM{Autostart: true}); !got.Autostart {
+		t.Fatal("no --autostart changed the Config")
+	}
+	if _, err := (UpdateFlags{Memory: "lots"}).apply(v); err == nil {
 		t.Fatal("invalid --memory: expected error")
 	}
 }

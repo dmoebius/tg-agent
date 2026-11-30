@@ -8,12 +8,12 @@ import (
 	"github.com/dmoebius/tg-agent/internal/vm"
 )
 
-// Update writes the resource flags f to the Config, then brings the VM in
+// Update writes the flags f to the Config, then brings the VM in
 // line with the Config: it grows the disk, sets CPUs and memory and whether
 // the VM starts with the Host, pushes the Telegram settings into Takopi's
 // config, re-runs the provisioning, restarts Takopi and, after confirmation, restarts the VM if CPUs or memory changed.
 // The VM must be running.
-func Update(ctx context.Context, f ResourceFlags) error {
+func Update(ctx context.Context, f UpdateFlags) error {
 	m, err := setup(ctx)
 	if err != nil {
 		return err

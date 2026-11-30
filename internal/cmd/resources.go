@@ -10,16 +10,17 @@ import (
 	"github.com/dmoebius/tg-agent/internal/vm"
 )
 
-// ResourceFlags are update's flags for the VM's resources. Zero values are
-// not set and keep the Config's value.
-type ResourceFlags struct {
-	CPUs   int
-	Memory string // e.g. "16G"; a plain number means GiB
-	Disk   string // e.g. "100G"; a plain number means GiB
+// UpdateFlags are update's flags for the VM's resources and autostart. Zero
+// values are not set and keep the Config's value.
+type UpdateFlags struct {
+	CPUs      int
+	Memory    string // e.g. "16G"; a plain number means GiB
+	Disk      string // e.g. "100G"; a plain number means GiB
+	Autostart *bool  // nil: not set
 }
 
 // apply returns v with the flags set in f.
-func (f ResourceFlags) apply(v config.VM) (config.VM, error) {
+func (f UpdateFlags) apply(v config.VM) (config.VM, error) {
 	var err error
 	if f.CPUs != 0 {
 		v.CPUs = f.CPUs
@@ -33,6 +34,9 @@ func (f ResourceFlags) apply(v config.VM) (config.VM, error) {
 		if v.DiskGB, err = config.ParseDisk(f.Disk); err != nil {
 			return v, fmt.Errorf("--disk: %w", err)
 		}
+	}
+	if f.Autostart != nil {
+		v.Autostart = *f.Autostart
 	}
 	return v, nil
 }
