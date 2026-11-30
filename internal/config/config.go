@@ -32,14 +32,19 @@ type Telegram struct {
 }
 
 type VM struct {
-	CPUs       int    `toml:"cpus"`
-	MemoryMB   int    `toml:"memory_mb"`
-	DiskGB     int    `toml:"disk_gb"`
-	ImageURL   string `toml:"image_url"`
-	LibvirtURI string `toml:"libvirt_uri"`
-	Network    string `toml:"network"`
-	OSVariant  string `toml:"os_variant"`
-	DataDir    string `toml:"data_dir"`
+	CPUs     int `toml:"cpus"`
+	MemoryMB int `toml:"memory_mb"`
+	// DiskGB is the size of the data disk, which holds /home: the
+	// Workspace, logins and Sessions.
+	DiskGB int `toml:"disk_gb"`
+	// SystemDiskGB is the size of the system disk, which holds the OS and
+	// the installed tools.
+	SystemDiskGB int    `toml:"system_disk_gb"`
+	ImageURL     string `toml:"image_url"`
+	LibvirtURI   string `toml:"libvirt_uri"`
+	Network      string `toml:"network"`
+	OSVariant    string `toml:"os_variant"`
+	DataDir      string `toml:"data_dir"`
 	// Autostart makes libvirt start the VM when the Host boots.
 	Autostart bool `toml:"autostart"`
 }
@@ -110,6 +115,7 @@ func (c *Config) applyDefaults() {
 	defi(&v.CPUs, DefaultCPUs())
 	defi(&v.MemoryMB, 8192)
 	defi(&v.DiskGB, 60)
+	defi(&v.SystemDiskGB, DefaultSystemDiskGB)
 	def(&v.ImageURL, "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img")
 	def(&v.LibvirtURI, "qemu:///system")
 	def(&v.Network, "default")

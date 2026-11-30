@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -58,7 +59,7 @@ func checkResources(v config.VM, minDiskGB int) error {
 // interactively it asks for them, offering the Config's values, and saves the
 // answers to the Config; without a terminal it takes the Config's values.
 func chooseResources(ctx context.Context, m *vm.Manager) error {
-	existing, err := m.DiskImageGB(ctx)
+	existing, err := m.DiskImageGB(ctx, vm.DataDisk)
 	if err != nil {
 		return err
 	}
@@ -68,7 +69,7 @@ func chooseResources(ctx context.Context, m *vm.Manager) error {
 	h := config.ThisHost()
 	fmt.Printf("Resources of the VM (the host has %d CPUs and %s of memory", h.CPUs, config.FormatMB(h.MemoryMB))
 	if existing > 0 {
-		fmt.Printf("; the existing disk has %d GiB and can only grow", existing)
+		fmt.Printf("; the existing data disk has %d GiB and can only grow", existing)
 	}
 	fmt.Println("):")
 	v := m.Cfg.VM
@@ -81,7 +82,7 @@ func chooseResources(ctx context.Context, m *vm.Manager) error {
 		if v.MemoryMB, err = askSize("  Memory (e.g. 16G)", config.FormatMB(v.MemoryMB), config.ParseMemory); err != nil {
 			return err
 		}
-		if v.DiskGB, err = askSize("  Disk (e.g. 100G)", fmt.Sprintf("%d GiB", max(v.DiskGB, existing)), config.ParseDisk); err != nil {
+		if v.DiskGB, err = askSize("  Data disk for /home: workspace, logins, sessions (e.g. 100G)", fmt.Sprintf("%d GiB", max(v.DiskGB, existing)), config.ParseDisk); err != nil {
 			return err
 		}
 		err = checkResources(v, existing)
@@ -116,16 +117,22 @@ func askSize(label, def string, parse func(string) (int, error)) (int, error) {
 	}
 }
 
-// restartForResources restarts the VM, after confirmation, so the CPUs and
-// memory set for its next boot take effect. Without a terminal it refuses,
-// because a restart interrupts running Sessions.
-func restartForResources(ctx context.Context, m *vm.Manager, current, want vm.Resources) error {
-	fmt.Println("\nThe new CPUs and memory take effect when the VM restarts:")
+// restartAfterUpdate restarts the VM, after confirmation, so that what update
+// prepared for its next boot takes effect: new CPUs and memory, and moving
+// /home to the data disk (moveHome). Without a terminal it refuses, because a
+// restart interrupts running sessions.
+func restartAfterUpdate(ctx context.Context, m *vm.Manager, current, want vm.Resources, moveHome bool) error {
+	fmt.Println("\nThe VM must restart to complete the update:")
 	if current.CPUs != want.CPUs {
 		fmt.Printf("  CPUs:   %d -> %d\n", current.CPUs, want.CPUs)
 	}
 	if current.MemoryMB != want.MemoryMB {
 		fmt.Printf("  Memory: %s -> %s\n", config.FormatMB(current.MemoryMB), config.FormatMB(want.MemoryMB))
+	}
+	if moveHome {
+		fmt.Println(`  /home moves to the data disk: it is copied there while the VM boots,
+  which takes the longer the bigger the workspace is. The old /home stays on
+  the system disk as a backup.`)
 	}
 	const later = "`tg-agent restart`"
 	if !prompt.Interactive() {
@@ -147,10 +154,39 @@ func restartForResources(ctx context.Context, m *vm.Manager, current, want vm.Re
 	if err := m.EnsureRunning(ctx); err != nil {
 		return err
 	}
-	if _, err := m.Connect(ctx, 5*time.Minute); err != nil {
+	c, err := m.Connect(ctx, bootTimeout(moveHome))
+	if err != nil {
 		return err
 	}
 	fmt.Println("VM restarted.")
+	if moveHome {
+		return reportHomeMove(ctx, c)
+	}
+	return nil
+}
+
+// bootTimeout is how long to wait for SSH after starting the VM. Moving
+// /home to the data disk copies the whole workspace during the boot.
+func bootTimeout(moveHome bool) time.Duration {
+	if moveHome {
+		return time.Hour
+	}
+	return 5 * time.Minute
+}
+
+// reportHomeMove tells the user whether /home made it to the data disk.
+func reportHomeMove(ctx context.Context, c *vm.Conn) error {
+	l, err := c.HomeLayout(ctx)
+	if err != nil {
+		return err
+	}
+	if !l.OnDataDisk {
+		return errors.New("/home is still on the system disk; the move failed, see `tg-agent sh sudo journalctl -b -u tg-agent-move-home`; it is retried at the next boot")
+	}
+	fmt.Println("/home is on the data disk now.")
+	for _, b := range l.Backups {
+		fmt.Printf("The old /home is kept in %s on the system disk. Once everything works, free the space: tg-agent sh sudo rm -rf %s\n", b, b)
+	}
 	return nil
 }
 

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Provisioning: runs as root, first via cloud-init and again on every
 # `tg-agent update`. Must stay idempotent: upgrades the system packages,
-# installs missing tools and upgrades existing ones. Expects /opt/tg-agent/takopi.toml.
+# installs missing tools and upgrades existing ones. Expects /opt/tg-agent/takopi.toml
+# and /opt/tg-agent/move-home.sh.
 set -euxo pipefail
 # Never ask: a prompt would hang `tg-agent update` / cloud-init without any
 # visible reason. debconf takes its defaults, ucf and dpkg keep locally
@@ -22,7 +23,52 @@ apt-get update
 apt-get full-upgrade
 apt-get autoremove --purge
 apt-get install -y build-essential git curl wget unzip zip jq ca-certificates gnupg \
-  python3 python3-venv python3-pip pipx
+  python3 python3-venv python3-pip pipx rsync e2fsprogs
+
+# Data disk: /home lives on a disk of its own (the VM's second disk, serial
+# tg-agent-data), so the system disk can be replaced by a new image while the
+# Workspace, logins and Sessions stay. Done before anything writes into /home.
+install -d /usr/local/lib/tg-agent /var/lib/tg-agent
+install -m 755 /opt/tg-agent/move-home.sh /usr/local/lib/tg-agent/move-home
+data_dev=/dev/disk/by-id/virtio-tg-agent-data
+data_unit=$(systemd-escape -p --suffix=device /dev/disk/by-label/tg-agent-data)
+cat >/etc/systemd/system/tg-agent-move-home.service <<EOT
+[Unit]
+Description=Move /home to the tg-agent data disk
+DefaultDependencies=no
+ConditionPathExists=/var/lib/tg-agent/move-home-pending
+Requires=$data_unit
+After=$data_unit systemd-remount-fs.service
+Before=local-fs.target home.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/tg-agent/move-home
+ExecStartPost=/bin/rm -f /var/lib/tg-agent/move-home-pending
+
+[Install]
+WantedBy=local-fs.target
+EOT
+systemctl daemon-reload
+systemctl enable tg-agent-move-home.service
+if [ -e "$data_dev" ]; then
+  # Format it only if it holds nothing at all: never overwrite data.
+  if ! blkid -p "$data_dev" >/dev/null 2>&1; then
+    mkfs.ext4 -q -L tg-agent-data "$data_dev"
+    udevadm settle
+  fi
+  if [ "$(findmnt -rno LABEL --mountpoint /home || true)" = tg-agent-data ]; then
+    rm -f /var/lib/tg-agent/move-home-pending
+    resize2fs "$(findmnt -rno SOURCE --mountpoint /home)" # after the disk grew
+  elif [ -e /etc/systemd/system/takopi.service ]; then
+    # Takopi and the Sessions use /home: move it at the next boot instead.
+    touch /var/lib/tg-agent/move-home-pending
+    echo "/home moves to the data disk when the VM restarts"
+  else
+    # First Provisioning of a new VM: nothing uses /home yet.
+    /usr/local/lib/tg-agent/move-home discard
+  fi
+fi
 
 # Install software from signed apt repositories (Ubuntu or the vendor's)
 # wherever possible, never by piping a downloaded install script into a shell.
@@ -138,7 +184,6 @@ install -d -o $A -g $A $H/work
 # off, that PID may belong to another process in the next boot, and Takopi
 # then refuses to start ("already running") and restarts forever. A lock from
 # before the current boot is always stale, so drop it before each start.
-install -d /usr/local/lib/tg-agent
 cat >/usr/local/lib/tg-agent/takopi-clear-stale-lock <<'EOT'
 #!/bin/sh
 lock="$1"

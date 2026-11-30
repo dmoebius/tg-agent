@@ -8,7 +8,7 @@ inside it and connects the sessions to **one** Telegram bot via
 
 ### `tg-agent start`
 
-Creates the VM on first run (download image, cloud-init), starts it, waits for provisioning. When it creates the VM (first run, or after `delete`) it asks for CPUs, memory and disk size, offering the Config's values, and saves the answers; without a terminal it uses the Config's values. Starting an existing VM does not ask. `start` (and `restart`) also sets whether the VM starts when the Host boots, see [Autostart](#autostart).
+Creates the VM on first run (download image, cloud-init), starts it, waits for provisioning. When it creates the VM (first run, or after `delete`) it asks for CPUs, memory and data disk size, offering the Config's values, and saves the answers; without a terminal it uses the Config's values. Starting an existing VM does not ask. `start` (and `restart`) also sets whether the VM starts when the Host boots, see [Autostart](#autostart).
 
 ### `tg-agent stop`
 
@@ -20,7 +20,7 @@ Shuts the running VM down and starts it again, like `stop` followed by `start` (
 
 ### `tg-agent status`
 
-Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory and disk size (flagging values pending a restart or differing from the Config), autostart, IP, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
+Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory, data disk and system disk size (flagging values pending a restart or differing from the Config), autostart, IP, whether `/home` still waits to move to the data disk or an old copy of it is left, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
 
 ### `tg-agent doctor [--fix]`
 
@@ -32,9 +32,9 @@ Without flags it only reports.
 
 ### `tg-agent update [--cpus N] [--memory SIZE] [--disk SIZE] [--autostart[=false]]`
 
-Writes the flags to the Config, then brings the running VM in line with the Config: grows the disk, sets CPUs and memory and autostart, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. The disk only grows, and the VM uses the new space at once. `--autostart=false` stops the VM from starting when the Host boots, `--autostart` turns it back on (see [Autostart](#autostart)).
+Writes the flags to the Config, then brings the running VM in line with the Config: attaches a data disk if the VM has none yet (see [Data disk](#data-disk)), grows the disks, sets CPUs and memory and autostart, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. `--disk` is the data disk; it only grows, and the VM uses the new space at once. `--autostart=false` stops the VM from starting when the Host boots, `--autostart` turns it back on (see [Autostart](#autostart)).
 
-New CPUs and memory need a restart of the VM: `update` shows old and new values and asks before restarting (running Sessions are interrupted); without a terminal it refuses, and the change takes effect on the next `restart` (or `stop` and `start`).
+New CPUs and memory, and moving `/home` to a new data disk, need a restart of the VM: `update` shows old and new values and asks before restarting (running Sessions are interrupted); without a terminal it refuses, and the change takes effect on the next `restart` (or `stop` and `start`).
 
 ### `tg-agent shell` (aliases `sh`, `ssh`) `[<command> [<args>...]]`
 
@@ -44,9 +44,9 @@ With arguments: runs the command in a login shell in the VM (stdin/stdout/stderr
 
 ### `tg-agent delete [--wipe-disk | --wipe-all]`
 
-Start over. `delete` shuts the VM down (forced off after 30 s) and removes it from libvirt (`virsh undefine`); disk, `data_dir` and config are kept, so `start` re-creates the VM on the existing disk.
+Start over. `delete` shuts the VM down (forced off after 30 s) and removes it from libvirt (`virsh undefine`); disks, `data_dir` and config are kept, so `start` re-creates the VM on the existing disks.
 
-`--wipe-disk` also removes `data_dir` (disk, base image, SSH key, cloud-init files) and the libvirt storage pool pointing at it: all Projects and Sessions are lost.
+`--wipe-disk` also removes `data_dir` (both disks, base image, SSH key, cloud-init files) and the libvirt storage pool pointing at it: all Projects and Sessions are lost.
 
 `--wipe-all` also removes the whole config directory (`~/.config/tg-agent`, including the bot token), so `start` runs the first-run setup again. Shows what will be destroyed and asks you to type the VM name; refuses without a terminal. Missing parts are skipped, so it also cleans up after a half-failed `start`. The search ACLs added by `start` are kept.
 
@@ -58,9 +58,22 @@ Prerequisites (checked on start, including install hints): `virsh`, `virt-instal
 1. On first run, `tg-agent start` interactively asks for the bot token, then asks you to post a message mentioning the bot in the forum; from that message it detects the forum chat ID and your Telegram user ID and offers them as defaults (manual entry works too). At least one allowed user ID is required. Everything is stored in `~/.config/tg-agent/config.toml` (0600). Beforehand: create a bot via @BotFather and a group with Topics enabled. The setup then prints a link (`https://t.me/<bot>?startgroup=true&admin=manage_topics`) that adds the bot to the group as admin with just "Manage Topics" (a bot cannot promote itself). `start` and `update` verify this right, because Takopi refuses to run without it; interactively they wait until it is granted.
 2. It then creates the VM (takes a few minutes the first time) and interactively runs `claude auth login --claudeai` in the VM (Claude subscription).
 
-VM resources default to half of the Host's CPUs, 8 GiB memory and a 60 GiB disk (`cpus`, `memory_mb`, `disk_gb` in `[vm]` of `config.toml`). Limits: 1 up to the Host's CPUs, at least 2 GiB memory (warning above 75 % of the Host's), at least 20 GiB disk.
+VM resources default to half of the Host's CPUs, 8 GiB memory, a 60 GiB data disk and a 30 GiB system disk (`cpus`, `memory_mb`, `disk_gb`, `system_disk_gb` in `[vm]` of `config.toml`). Limits: 1 up to the Host's CPUs, at least 2 GiB memory (warning above 75 % of the Host's), at least 20 GiB for each disk.
 
-The VM is persistent: stopping, starting and updating keep everything in it, including `~/work`. If the libvirt domain disappears, `tg-agent start` redefines it on top of the existing disk.
+The VM is persistent: stopping, starting and updating keep everything in it, including `~/work`. If the libvirt domain disappears, `tg-agent start` redefines it on top of the existing disks.
+
+### Data disk
+
+The VM has two disks in `data_dir`: the system disk `disk.qcow2` (Ubuntu and the installed tools) and the data disk `data.qcow2`, which is mounted on `/home` and holds everything of the user `agent`: the Workspace, the Claude and `gh`/`glab` logins, Takopi's config and the Sessions. That way a later Ubuntu release can come as a fresh system disk built from the new image while the data disk stays, instead of an in-place release upgrade (see `docs/adr/0004-separate-data-disk.md`). Whatever Sessions install outside `/home` (e.g. with `sudo apt`) lives on the system disk.
+
+VMs created before the data disk existed have only one disk. `tg-agent update` migrates them:
+
+1. It creates `data.qcow2` (`disk_gb`) and attaches it to the running VM.
+2. Provisioning formats it (only if it holds no filesystem at all) and marks `/home` to be moved. Moving it while Takopi and the Sessions work in it is not safe, so this happens at the next boot.
+3. `update` asks to restart the VM. During that boot, before any service starts, `/home` is copied onto the data disk, which takes the longer the bigger the Workspace is, and mounted there. If copying fails, the VM boots with the old `/home` and tries again at the next boot.
+4. The old `/home` stays on the system disk in `/var/backups/tg-agent-home-<date>`. `status` shows it; delete it once everything works: `tg-agent sh sudo rm -rf /var/backups/tg-agent-home-<date>`.
+
+Without a terminal `update` does not restart the VM; the move then happens at the next `tg-agent restart`.
 
 ### Autostart
 

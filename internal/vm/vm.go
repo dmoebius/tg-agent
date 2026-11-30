@@ -158,17 +158,17 @@ func (m *Manager) create(ctx context.Context) error {
 			return err
 		}
 	}
-	// The VM is persistent: an existing disk (e.g. after the domain was
-	// undefined) is reused, never wiped, so the Workspace survives.
+	// The VM is persistent: existing disks (e.g. after the domain was
+	// undefined) are reused, never wiped, so the Workspace survives.
 	if _, err := os.Stat(m.disk()); err == nil {
 		fmt.Fprintf(m.Out, "Reusing existing disk %s\n", m.disk())
-		gb, err := m.DiskImageGB(ctx)
+		gb, err := m.DiskImageGB(ctx, SystemDisk)
 		if err != nil {
 			return err
 		}
-		if gb < m.Cfg.VM.DiskGB {
-			fmt.Fprintf(m.Out, "Growing it from %d to %d GiB\n", gb, m.Cfg.VM.DiskGB)
-			if err := m.GrowDisk(ctx, m.Cfg.VM.DiskGB); err != nil {
+		if gb < m.Cfg.VM.SystemDiskGB {
+			fmt.Fprintf(m.Out, "Growing it from %d to %d GiB\n", gb, m.Cfg.VM.SystemDiskGB)
+			if err := m.GrowDisk(ctx, SystemDisk, m.Cfg.VM.SystemDiskGB); err != nil {
 				return err
 			}
 		}
@@ -180,10 +180,15 @@ func (m *Manager) create(ctx context.Context) error {
 			}
 		}
 		if _, err := m.run(ctx, "qemu-img", "create", "-f", "qcow2", "-F", "qcow2",
-			"-b", m.baseImg(), m.disk(), fmt.Sprintf("%dG", m.Cfg.VM.DiskGB)); err != nil {
+			"-b", m.baseImg(), m.disk(), fmt.Sprintf("%dG", m.Cfg.VM.SystemDiskGB)); err != nil {
 			return err
 		}
 	} else {
+		return err
+	}
+	// The data disk holds /home. A system disk from before data disks
+	// existed still has /home on it: the next update moves it over.
+	if err := m.ensureDataDiskImage(ctx, m.Cfg.VM.DiskGB); err != nil {
 		return err
 	}
 	pub, err := os.ReadFile(m.keyPath() + ".pub")
@@ -210,6 +215,7 @@ func (m *Manager) create(ctx context.Context) error {
 		"--vcpus", fmt.Sprint(m.Cfg.VM.CPUs),
 		"--memory", fmt.Sprint(m.Cfg.VM.MemoryMB),
 		"--disk", "path="+m.disk()+",bus=virtio",
+		"--disk", "path="+m.diskPath(DataDisk)+",bus=virtio,serial="+dataDiskSerial,
 		"--import",
 		"--os-variant", osVariant,
 		"--network", "network="+m.Cfg.VM.Network,

@@ -17,6 +17,10 @@ const (
 	// MinDiskGB leaves room for the image (about 4 GiB) plus the tooling
 	// Provisioning installs.
 	MinDiskGB = 20
+	// DefaultSystemDiskGB holds the OS, the tools Provisioning installs
+	// and what Sessions install with sudo (e.g. Docker images).
+	DefaultSystemDiskGB = 30
+	MinSystemDiskGB     = 20
 )
 
 // DefaultCPUs is half of the CPUs available to tg-agent on the Host (what
@@ -75,6 +79,9 @@ func (v VM) CheckResources(h Host, minDiskGB int) (warnings []string, err error)
 			return nil, fmt.Errorf("disk %d GiB: the VM's disk already has %d GiB and cannot shrink", v.DiskGB, minDiskGB)
 		}
 		return nil, fmt.Errorf("disk %d GiB: must be at least %d GiB", v.DiskGB, MinDiskGB)
+	}
+	if v.SystemDiskGB < MinSystemDiskGB {
+		return nil, fmt.Errorf("system_disk_gb = %d: must be at least %d", v.SystemDiskGB, MinSystemDiskGB)
 	}
 	return warnings, nil
 }

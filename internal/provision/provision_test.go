@@ -2,6 +2,7 @@ package provision
 
 import (
 	"fmt"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -21,7 +22,8 @@ func TestUserDataIsValidCloudConfig(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(ud), &v); err != nil {
 		t.Fatal(err)
 	}
-	if len(v["write_files"].([]any)) != 2 {
+	files, _ := Files(config.Telegram{}, "")
+	if len(v["write_files"].([]any)) != len(files) || len(files) != 3 {
 		t.Fatal("write_files")
 	}
 }
@@ -58,5 +60,15 @@ func TestFilesKeepsTakopiProjects(t *testing.T) {
 	tk := files[0].Content
 	if !strings.Contains(tk, "projects.foo") || !strings.Contains(tk, `bot_token = "tok"`) {
 		t.Fatalf("takopi.toml:\n%s", tk)
+	}
+}
+
+func TestScriptsAreValidBash(t *testing.T) {
+	for name, s := range map[string]string{"provision.sh": script, "move-home.sh": moveHome} {
+		cmd := exec.Command("bash", "-n")
+		cmd.Stdin = strings.NewReader(s)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("%s: %v\n%s", name, err, out)
+		}
 	}
 }

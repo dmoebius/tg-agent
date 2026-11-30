@@ -13,8 +13,16 @@ The single, persistent virtual machine in which all agents work; it and everythi
 _Avoid_: guest, domain, box, sandbox
 
 **Resources**:
-The VM's CPUs, memory and disk size; set in the Config, chosen when the VM is created and changed by an Update.
+The VM's CPUs, memory and disk sizes; set in the Config, chosen when the VM is created and changed by an Update.
 _Avoid_: specs, size, hardware
+
+**System Disk**:
+The VM's disk holding the operating system and the installed tooling; it can be replaced by one built from a newer image.
+_Avoid_: root disk, OS disk, image
+
+**Data Disk**:
+The VM's disk holding the agent user's home: the Workspace, the logins and the Sessions; it outlives any System Disk.
+_Avoid_: home disk, volume, second disk
 
 **Config**:
 The user's settings for tg-agent, kept on the Host; the source of truth for everything tg-agent sets up in the VM.

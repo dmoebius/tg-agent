@@ -206,6 +206,55 @@ func (c *Conn) GrowRootFS(ctx context.Context) error {
 	return nil
 }
 
+// GrowHomeFS makes the VM use a grown data disk at once by growing the
+// filesystem on /home. If /home is not on the data disk yet, move-home grows
+// it when it moves /home there.
+func (c *Conn) GrowHomeFS(ctx context.Context) error {
+	cmd := `src=$(findmnt -rno SOURCE --mountpoint /home) && [ "$(findmnt -rno LABEL --mountpoint /home)" = tg-agent-data ] && sudo resize2fs "$src" && df -h /home || true`
+	if err := c.r.Run(ctx, c.out, nil, "bash -c "+shellQuote(cmd)); err != nil {
+		return fmt.Errorf("grow the data disk's filesystem in the VM: %w", err)
+	}
+	return nil
+}
+
+// HomeLayout tells where /home lives in the VM.
+type HomeLayout struct {
+	OnDataDisk bool     // /home is mounted from the data disk
+	Pending    bool     // /home moves to the data disk at the next boot
+	Backups    []string // old /home copies kept on the system disk
+}
+
+const homeLayoutCmd = `findmnt -rno LABEL --mountpoint /home || true; echo ---; ` +
+	`test -e /var/lib/tg-agent/move-home-pending && echo pending || true; echo ---; ` +
+	`ls -d /var/backups/tg-agent-home-* 2>/dev/null || true`
+
+// HomeLayout reports whether /home is on the data disk, waits to be moved
+// there, and which backups of the old /home exist.
+func (c *Conn) HomeLayout(ctx context.Context) (HomeLayout, error) {
+	out, err := c.r.Output(ctx, homeLayoutCmd)
+	if err != nil {
+		return HomeLayout{}, fmt.Errorf("check /home in the VM: %w", err)
+	}
+	return parseHomeLayout(out), nil
+}
+
+func parseHomeLayout(out string) HomeLayout {
+	parts := strings.SplitN(out, "---\n", 3)
+	for len(parts) < 3 {
+		parts = append(parts, "")
+	}
+	l := HomeLayout{
+		OnDataDisk: strings.TrimSpace(parts[0]) == "tg-agent-data",
+		Pending:    strings.TrimSpace(parts[1]) == "pending",
+	}
+	for _, b := range strings.Split(parts[2], "\n") {
+		if b = strings.TrimSpace(b); b != "" {
+			l.Backups = append(l.Backups, b)
+		}
+	}
+	return l
+}
+
 // upload returns a command that writes stdin to f.Path with f.Mode, without
 // the content ever being readable by others.
 func upload(f provision.File) string {
