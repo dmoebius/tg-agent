@@ -20,7 +20,7 @@ Shuts the running VM down and starts it again, like `stop` followed by `start` (
 
 ### `tg-agent status`
 
-Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory and disk size (flagging values pending a restart or differing from the Config), IP, Takopi service, SSH command.
+Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory and disk size (flagging values pending a restart or differing from the Config), IP, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
 
 ### `tg-agent doctor [--fix]`
 
@@ -91,7 +91,7 @@ Note: with `qemu:///system` the qemu user (`libvirt-qemu` or `qemu`) must be abl
 
 ### Docker on the Host
 
-If Docker runs on the Host, the VM may have no internet: the Takopi service is "active" but the bot never answers. Docker sets the policy of the iptables `FORWARD` chain to DROP and only accepts its own networks; libvirt's nftables rules live in a separate table and cannot override that. `tg-agent doctor --fix` adds accept rules for the VM's bridge to Docker's `DOCKER-USER` chain. They last until the Host reboots. For a permanent solution set `firewall_backend = "iptables"` in `/etc/libvirt/network.conf` and restart libvirtd, so libvirt puts its rules into the same chain as Docker.
+If Docker runs on the Host, the VM may have no internet: the Takopi service is "active" but the bot never answers. Docker sets the policy of the iptables `FORWARD` chain to DROP and only accepts its own networks; libvirt's nftables rules live in a separate table and cannot override that. `tg-agent doctor --fix` adds accept rules for the VM's bridge to Docker's `DOCKER-USER` chain. They last until the Host reboots. For a permanent solution set `firewall_backend = "iptables"` in `/etc/libvirt/network.conf` and restart libvirtd, so libvirt puts its rules into the same chain as Docker. `tg-agent status` warns as long as Docker runs and that setting is missing.
 
 ## Development
 

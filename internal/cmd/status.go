@@ -9,8 +9,9 @@ import (
 	"github.com/dmoebius/tg-agent/internal/vm"
 )
 
-// Status prints the config paths, the Forum link, the VM state and resources
-// and, if the VM runs, its IP, the Takopi service state and the SSH command.
+// Status prints the config paths, the Forum link, the VM state and resources,
+// a warning about Docker's firewall if needed and, if the VM runs, its IP,
+// the Takopi service state and the SSH command.
 func Status(ctx context.Context) error {
 	m, err := setup(ctx)
 	if err != nil {
@@ -28,6 +29,9 @@ func Status(ctx context.Context) error {
 	if st != vm.Missing {
 		printResources(ctx, m, field)
 	}
+	if w := firewallWarning(ctx, m); w != "" {
+		field("Firewall", w)
+	}
 	if st != vm.Running {
 		return nil
 	}
@@ -40,6 +44,23 @@ func Status(ctx context.Context) error {
 	field("Takopi", c.TakopiStatus(ctx))
 	field("SSH", c.SSHCommand())
 	return nil
+}
+
+// firewallWarning returns a warning if Docker runs on the host while libvirt
+// keeps its firewall rules in nftables: Docker's iptables FORWARD policy then
+// drops the VM's traffic. Empty if there is nothing to warn about.
+func firewallWarning(ctx context.Context, m *vm.Manager) string {
+	if m.Cfg.VM.LibvirtURI != "qemu:///system" || !vm.DockerRunning(ctx) {
+		return ""
+	}
+	backend, ok := vm.FirewallBackend()
+	if !ok || backend == "iptables" {
+		return ""
+	}
+	return `warning: Docker runs on the host, but libvirt does not use its iptables
+          firewall, so Docker may drop the VM's traffic (no internet). Set
+          firewall_backend = "iptables" in /etc/libvirt/network.conf and reboot
+          the host; until then "tg-agent doctor --fix" works around it.`
 }
 
 // printResources prints the VM's CPUs, memory and disk size, flagging values

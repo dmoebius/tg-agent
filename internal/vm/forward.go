@@ -34,8 +34,44 @@ func (m *Manager) Forwarding(ctx context.Context) (Forwarding, error) {
 	f.Bridge = mm[1]
 	b, _ := os.ReadFile("/proc/sys/net/ipv4/ip_forward")
 	f.IPForward = strings.TrimSpace(string(b)) == "1"
-	f.Docker = exec.CommandContext(ctx, "systemctl", "is-active", "--quiet", "docker").Run() == nil
+	f.Docker = DockerRunning(ctx)
 	return f, nil
+}
+
+// DockerRunning reports whether the Docker daemon runs on the Host.
+func DockerRunning(ctx context.Context) bool {
+	return exec.CommandContext(ctx, "systemctl", "is-active", "--quiet", "docker").Run() == nil
+}
+
+// libvirtNetworkConf is the config of libvirt's network driver.
+const libvirtNetworkConf = "/etc/libvirt/network.conf"
+
+// FirewallBackend returns the firewall_backend set in libvirt's network.conf,
+// "" if it is not set (libvirt then uses nftables if available). ok is false
+// if the file exists but cannot be read.
+func FirewallBackend() (backend string, ok bool) {
+	b, err := os.ReadFile(libvirtNetworkConf)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", true
+	}
+	if err != nil {
+		return "", false
+	}
+	return parseFirewallBackend(string(b)), true
+}
+
+func parseFirewallBackend(conf string) string {
+	backend := ""
+	for _, l := range strings.Split(conf, "\n") {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "#") {
+			continue
+		}
+		if k, v, ok := strings.Cut(l, "="); ok && strings.TrimSpace(k) == "firewall_backend" {
+			backend = strings.Trim(strings.TrimSpace(v), `"'`)
+		}
+	}
+	return backend
 }
 
 // ErrNoDockerChain means Docker's DOCKER-USER chain does not exist, so

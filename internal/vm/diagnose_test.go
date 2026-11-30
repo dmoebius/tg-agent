@@ -59,3 +59,17 @@ func TestCommandLineRedactsTheBotToken(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestParseFirewallBackend(t *testing.T) {
+	for conf, want := range map[string]string{
+		"":                                   "",
+		"#firewall_backend = \"iptables\"\n": "",
+		"# comment\nfirewall_backend = \"iptables\"\n": "iptables",
+		"firewall_backend=\"nftables\"\n":              "nftables",
+		"  firewall_backend = 'iptables'  \n":          "iptables",
+	} {
+		if got := parseFirewallBackend(conf); got != want {
+			t.Errorf("%q: got %q, want %q", conf, got, want)
+		}
+	}
+}
