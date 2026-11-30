@@ -28,6 +28,7 @@ func Status(ctx context.Context) error {
 	field("VM", st)
 	if st != vm.Missing {
 		printResources(ctx, m, field)
+		field("Autostart", describeAutostart(ctx, m))
 	}
 	if w := firewallWarning(ctx, m); w != "" {
 		field("Firewall", w)

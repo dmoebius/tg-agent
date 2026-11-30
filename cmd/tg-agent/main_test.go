@@ -39,7 +39,7 @@ func TestCommands(t *testing.T) {
 		"stop":    nil,
 		"restart": nil,
 		"status":  nil,
-		"update":  {"cpus", "memory", "disk"},
+		"update":  {"cpus", "memory", "disk", "autostart"},
 		"shell":   nil,
 		"delete":  {"wipe-disk", "wipe-all"},
 		"doctor":  {"fix"},

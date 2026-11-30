@@ -78,3 +78,26 @@ func TestRemove(t *testing.T) {
 		t.Fatalf("config dir kept: %v", err)
 	}
 }
+
+func TestAutostartDefault(t *testing.T) {
+	dir := t.TempDir()
+	for content, want := range map[string]bool{
+		"[vm]\ncpus = 2\n":                true,
+		"[vm]\nautostart = false\n":       false,
+		"[vm]\nautostart = true\n":        true,
+		"[telegram]\nbot_token = \"t\"\n": true,
+	} {
+		p := filepath.Join(dir, "c.toml")
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c, err := LoadFile(p)
+		if err != nil || c.VM.Autostart != want {
+			t.Errorf("%q: autostart = %v, %v; want %v", content, c.VM.Autostart, err, want)
+		}
+	}
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	if c, err := Load(); err != nil || !c.VM.Autostart {
+		t.Errorf("no config file: autostart = %v, %v; want true", c.VM.Autostart, err)
+	}
+}

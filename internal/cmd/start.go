@@ -44,10 +44,13 @@ Use `+"`tg-agent status`"+` to get further connection infos.
 	return nil
 }
 
-// boot creates or starts the VM, waits until it is provisioned and logs
-// Claude in if needed.
+// boot creates or starts the VM, sets whether it starts with the Host, waits
+// until it is provisioned and logs Claude in if needed.
 func boot(ctx context.Context, m *vm.Manager) error {
 	if err := m.EnsureRunning(ctx); err != nil {
+		return err
+	}
+	if err := applyAutostart(ctx, m); err != nil {
 		return err
 	}
 	c, err := m.Connect(ctx, 5*time.Minute)

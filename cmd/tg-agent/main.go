@@ -65,7 +65,10 @@ until it is provisioned and Takopi runs.
 
 When it creates the VM, it asks for its CPUs, memory and disk size, offering
 the config's values, and saves the answers to the config; without a terminal it
-uses the config's values. To change them later, use "tg-agent update".`,
+uses the config's values. To change them later, use "tg-agent update".
+
+It also makes libvirt start the VM when the host boots, unless autostart =
+false in [vm] of the config.`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return cmd.Start(c.Context()) },
 	}
@@ -94,14 +97,18 @@ interrupted. Fails if the VM is not running; use "tg-agent start" then.`,
 		RunE:  func(c *cobra.Command, _ []string) error { return cmd.Status(c.Context()) },
 	}
 
-	var res cmd.ResourceFlags
+	var (
+		upd       cmd.UpdateFlags
+		autostart bool
+	)
 	update := &cobra.Command{
-		Use:   "update [--cpus N] [--memory SIZE] [--disk SIZE]",
+		Use:   "update [--cpus N] [--memory SIZE] [--disk SIZE] [--autostart[=false]]",
 		Short: "Apply the config to the VM, re-run provisioning (install and upgrade tools), restart Takopi",
-		Long: `Writes the given resource flags to the config, then brings the running VM in
-line with the config: grows its disk, sets its CPUs and memory, pushes the
-Telegram settings into Takopi's config, re-runs the provisioning (apt upgrade,
-installs new tools, upgrades Claude, Takopi etc.) and restarts Takopi.
+		Long: `Writes the given flags to the config, then brings the running VM in
+line with the config: grows its disk, sets its CPUs and memory and whether it
+starts when the host boots (autostart in [vm]), pushes the Telegram settings
+into Takopi's config, re-runs the provisioning (apt upgrade, installs new
+tools, upgrades Claude, Takopi etc.) and restarts Takopi.
 
 Values changed by hand in the config are applied as well, so "tg-agent update"
 without flags reconciles the VM with the config.
@@ -110,17 +117,25 @@ without flags reconciles the VM with the config.
   --memory SIZE  memory, e.g. 16G or 16384M; a plain number means GiB
   --disk SIZE    disk size, e.g. 100G; a plain number means GiB. The disk
                  only grows, inside the VM at once.
+  --autostart    start the VM when the host boots (the default);
+                 --autostart=false turns that off.
 
 New CPUs and memory take effect when the VM restarts. update shows the old and
 new values and asks whether to restart the VM now (running sessions are
 interrupted); without a terminal it refuses, and the change takes effect on the
 next start of the VM.`,
 		Args: cobra.NoArgs,
-		RunE: func(c *cobra.Command, _ []string) error { return cmd.Update(c.Context(), res) },
+		RunE: func(c *cobra.Command, _ []string) error {
+			if c.Flags().Changed("autostart") {
+				upd.Autostart = &autostart
+			}
+			return cmd.Update(c.Context(), upd)
+		},
 	}
-	update.Flags().IntVar(&res.CPUs, "cpus", 0, "number of CPUs")
-	update.Flags().StringVar(&res.Memory, "memory", "", "memory, e.g. 16G (plain number: GiB)")
-	update.Flags().StringVar(&res.Disk, "disk", "", "disk size, e.g. 100G (plain number: GiB); can only grow")
+	update.Flags().IntVar(&upd.CPUs, "cpus", 0, "number of CPUs")
+	update.Flags().StringVar(&upd.Memory, "memory", "", "memory, e.g. 16G (plain number: GiB)")
+	update.Flags().StringVar(&upd.Disk, "disk", "", "disk size, e.g. 100G (plain number: GiB); can only grow")
+	update.Flags().BoolVar(&autostart, "autostart", false, "start the VM when the host boots; --autostart=false turns it off (not given: keep the config's value)")
 
 	shell := &cobra.Command{
 		Use:     "shell [<command> [<args>...]]",

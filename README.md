@@ -8,7 +8,7 @@ inside it and connects the sessions to **one** Telegram bot via
 
 ### `tg-agent start`
 
-Creates the VM on first run (download image, cloud-init), starts it, waits for provisioning. When it creates the VM (first run, or after `delete`) it asks for CPUs, memory and disk size, offering the Config's values, and saves the answers; without a terminal it uses the Config's values. Starting an existing VM does not ask.
+Creates the VM on first run (download image, cloud-init), starts it, waits for provisioning. When it creates the VM (first run, or after `delete`) it asks for CPUs, memory and disk size, offering the Config's values, and saves the answers; without a terminal it uses the Config's values. Starting an existing VM does not ask. `start` (and `restart`) also sets whether the VM starts when the Host boots, see [Autostart](#autostart).
 
 ### `tg-agent stop`
 
@@ -20,7 +20,7 @@ Shuts the running VM down and starts it again, like `stop` followed by `start` (
 
 ### `tg-agent status`
 
-Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory and disk size (flagging values pending a restart or differing from the Config), IP, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
+Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory and disk size (flagging values pending a restart or differing from the Config), autostart, IP, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
 
 ### `tg-agent doctor [--fix]`
 
@@ -30,9 +30,9 @@ Without flags it only reports.
 
 `--fix` also repairs what it can: starts a stopped VM, removes a webhook, lets the VM's traffic through Docker's firewall on the Host (asks for your sudo password; every sudo command is printed before it runs) and restarts Takopi. Exits with status 1 if problems remain.
 
-### `tg-agent update [--cpus N] [--memory SIZE] [--disk SIZE]`
+### `tg-agent update [--cpus N] [--memory SIZE] [--disk SIZE] [--autostart[=false]]`
 
-Writes the flags to the Config, then brings the running VM in line with the Config: grows the disk, sets CPUs and memory, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. The disk only grows, and the VM uses the new space at once.
+Writes the flags to the Config, then brings the running VM in line with the Config: grows the disk, sets CPUs and memory and autostart, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. The disk only grows, and the VM uses the new space at once. `--autostart=false` stops the VM from starting when the Host boots, `--autostart` turns it back on (see [Autostart](#autostart)).
 
 New CPUs and memory need a restart of the VM: `update` shows old and new values and asks before restarting (running Sessions are interrupted); without a terminal it refuses, and the change takes effect on the next `restart` (or `stop` and `start`).
 
@@ -61,6 +61,12 @@ Prerequisites (checked on start, including install hints): `virsh`, `virt-instal
 VM resources default to half of the Host's CPUs, 8 GiB memory and a 60 GiB disk (`cpus`, `memory_mb`, `disk_gb` in `[vm]` of `config.toml`). Limits: 1 up to the Host's CPUs, at least 2 GiB memory (warning above 75 % of the Host's), at least 20 GiB disk.
 
 The VM is persistent: stopping, starting and updating keep everything in it, including `~/work`. If the libvirt domain disappears, `tg-agent start` redefines it on top of the existing disk.
+
+### Autostart
+
+The VM starts automatically when the Host boots: `start`, `restart` and `update` set libvirt's autostart flag for it (`virsh autostart`), and libvirt starts it at boot, without anybody logged in and without `tg-agent`. Turn it off with `tg-agent update --autostart=false` and back on with `tg-agent update --autostart`; both write `autostart` in `[vm]` of `config.toml` and apply it at once. A value changed by hand in `config.toml` is applied by the next `update` (or `start`). `status` shows the setting and warns if the libvirt network (`default`) does not start on boot itself, since the VM cannot start without it (fix: `virsh -c qemu:///system net-autostart default`). No root is needed for any of this, only membership in the `libvirt` group like for the other commands.
+
+If Docker runs on the Host, see [Docker on the Host](#docker-on-the-host): the rules `tg-agent doctor --fix` adds do not survive a reboot, so the VM would start without internet.
 
 ### Projects and topics
 
