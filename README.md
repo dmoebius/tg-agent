@@ -20,7 +20,7 @@ Shuts the running VM down and starts it again, like `stop` followed by `start` (
 
 ### `tg-agent status`
 
-Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory, data disk and system disk size (flagging values pending a restart or differing from the Config), autostart, IP, whether `/home` still waits to move to the data disk or an old copy of it is left, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
+Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory, data disk and system disk size (flagging values pending a restart or differing from the Config; while the VM runs also how full each disk is, warning from 90 %), autostart, IP, whether `/home` still waits to move to the data disk or an old copy of it is left, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
 
 ### `tg-agent doctor [--fix]`
 

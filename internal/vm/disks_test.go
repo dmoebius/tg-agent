@@ -47,3 +47,16 @@ func TestParseHomeLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestParseDF(t *testing.T) {
+	single := "Mounted on   1B-blocks       Used       Avail\n/          61255049216 8985104384 52253167616\n/          61255049216 8985104384 52253167616\n"
+	u := parseDF(single)
+	if len(u) != 1 || u["/"].Used != 8985104384 {
+		t.Errorf("single disk: %+v", u)
+	}
+	two := single[:strings.LastIndex(single[:len(single)-1], "\n")+1] + "/home      63278391296 4294967296 55767015424\n"
+	u = parseDF(two)
+	if len(u) != 2 || u["/home"].Size != 63278391296 || u["/"].Avail != 52253167616 {
+		t.Errorf("two disks: %+v", u)
+	}
+}

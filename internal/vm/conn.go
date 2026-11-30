@@ -217,6 +217,39 @@ func (c *Conn) GrowHomeFS(ctx context.Context) error {
 	return nil
 }
 
+// FSUsage is the size and use of a filesystem in the VM, in bytes.
+type FSUsage struct {
+	Size, Used, Avail int64
+}
+
+// DiskUsage returns the usage of the filesystems on / and /home in the VM,
+// by mount point. Without a "/home" entry, /home is on the system disk.
+func (c *Conn) DiskUsage(ctx context.Context) (map[string]FSUsage, error) {
+	out, err := c.r.Output(ctx, "df -B1 --output=target,size,used,avail / /home")
+	if err != nil {
+		return nil, fmt.Errorf("df in the VM: %w", err)
+	}
+	return parseDF(out), nil
+}
+
+func parseDF(out string) map[string]FSUsage {
+	u := map[string]FSUsage{}
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) != 4 {
+			continue
+		}
+		size, err1 := strconv.ParseInt(f[1], 10, 64)
+		used, err2 := strconv.ParseInt(f[2], 10, 64)
+		avail, err3 := strconv.ParseInt(f[3], 10, 64)
+		if err1 != nil || err2 != nil || err3 != nil {
+			continue // header
+		}
+		u[f[0]] = FSUsage{Size: size, Used: used, Avail: avail}
+	}
+	return u
+}
+
 // HomeLayout tells where /home lives in the VM.
 type HomeLayout struct {
 	OnDataDisk bool     // /home is mounted from the data disk
