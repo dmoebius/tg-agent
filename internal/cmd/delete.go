@@ -110,8 +110,8 @@ func printDeletePlan(inv *vm.Inventory, wipeDisk, wipeConfig, cfgExists bool) {
 		fmt.Println("!! are lost IRREVOCABLY. Push everything you want to keep first.")
 		fmt.Println(bar)
 	} else {
-		fmt.Println("The disk, data_dir and config are kept; `tg-agent start` re-creates the VM")
-		fmt.Println("on the existing disk (workspace, projects and sessions survive).")
+		fmt.Println("The disks, data_dir and config are kept; `tg-agent start` re-creates the VM")
+		fmt.Println("on the existing disks (workspace, projects and sessions survive).")
 	}
 	fmt.Println()
 }

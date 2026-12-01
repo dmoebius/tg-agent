@@ -162,12 +162,12 @@ its exit code. Everything after "shell" belongs to the remote command, flags too
 	var wipeDisk, wipeAll bool
 	del := &cobra.Command{
 		Use:   "delete [--wipe-disk | --wipe-all]",
-		Short: "Remove the VM, optionally its disk and the config, to start over",
+		Short: "Remove the VM, optionally its disks and the config, to start over",
 		Long: fmt.Sprintf(`Removes the VM instance: shuts it down (forcing it off after 30 seconds) and
-removes it from libvirt (virsh undefine). The disk, data_dir and config are
-kept, so a later "tg-agent start" re-creates the VM on the existing disk.
+removes it from libvirt (virsh undefine). The disks, data_dir and config are
+kept, so a later "tg-agent start" re-creates the VM on the existing disks.
 
-  --wipe-disk  additionally removes data_dir (disk, base image, SSH key,
+  --wipe-disk  additionally removes data_dir (both disks, base image, SSH key,
                cloud-init files) and the libvirt storage pool pointing at it.
                All projects and sessions in the VM are lost.
   --wipe-all   additionally removes the config directory
@@ -183,7 +183,7 @@ Asks for confirmation by typing the VM name; refuses to run without a terminal.`
 			return cmd.Delete(c.Context(), wipeDisk || wipeAll, wipeAll)
 		},
 	}
-	del.Flags().BoolVar(&wipeDisk, "wipe-disk", false, "also remove data_dir (disk, SSH key, ...) and its storage pool")
+	del.Flags().BoolVar(&wipeDisk, "wipe-disk", false, "also remove data_dir (both disks, SSH key, ...) and its storage pool")
 	del.Flags().BoolVar(&wipeAll, "wipe-all", false, "also remove data_dir and the whole config directory incl. the bot token (implies --wipe-disk)")
 
 	var fix bool
