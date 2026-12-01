@@ -2,27 +2,26 @@ package vm
 
 import (
 	"context"
-	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/dmoebius/tg-agent/internal/config"
 )
 
-// Resources are the VM's CPUs, memory and disk size.
+// Resources are the VM's CPUs, memory and disk sizes.
 type Resources struct {
-	CPUs     int
-	MemoryMB int
-	DiskGB   int
+	CPUs         int
+	MemoryMB     int
+	DiskGB       int // data disk; 0 if the VM has none yet
+	SystemDiskGB int
 }
 
 // Wanted returns the resources the Config asks for.
 func Wanted(v config.VM) Resources {
-	return Resources{CPUs: v.CPUs, MemoryMB: v.MemoryMB, DiskGB: v.DiskGB}
+	return Resources{CPUs: v.CPUs, MemoryMB: v.MemoryMB, DiskGB: v.DiskGB, SystemDiskGB: v.SystemDiskGB}
 }
 
 // SameCPUsMemory reports whether r and o have the same CPUs and memory, the
@@ -33,7 +32,7 @@ func (r Resources) SameCPUsMemory(o Resources) bool {
 
 // Resources returns the VM's resources as libvirt knows them: current are
 // those it has now (if it is shut off, those it boots with), next those it
-// boots with next time. The disk size is the same in both.
+// boots with next time. The disk sizes are the same in both.
 func (m *Manager) Resources(ctx context.Context) (current, next Resources, err error) {
 	x, err := m.virsh(ctx, "dumpxml", "--inactive", config.VMName)
 	if err != nil {
@@ -52,16 +51,25 @@ func (m *Manager) Resources(ctx context.Context) (current, next Resources, err e
 			return current, next, err
 		}
 	}
-	out, err := m.virsh(ctx, "domblkinfo", config.VMName, m.disk())
+	disks, err := m.attachedDisks(ctx)
 	if err != nil {
 		return current, next, err
 	}
-	b, err := parseCapacity(out)
-	if err != nil {
-		return current, next, err
+	for d, dst := range map[Disk]*int{SystemDisk: &current.SystemDiskGB, DataDisk: &current.DiskGB} {
+		if _, ok := disks[m.diskPath(d)]; !ok {
+			continue // no data disk yet: DiskGB stays 0
+		}
+		out, err := m.virsh(ctx, "domblkinfo", config.VMName, m.diskPath(d))
+		if err != nil {
+			return current, next, err
+		}
+		b, err := parseCapacity(out)
+		if err != nil {
+			return current, next, err
+		}
+		*dst = int(b >> 30)
 	}
-	current.DiskGB = int(b >> 30)
-	next.DiskGB = current.DiskGB
+	next.DiskGB, next.SystemDiskGB = current.DiskGB, current.SystemDiskGB
 	return current, next, nil
 }
 
@@ -138,39 +146,4 @@ func (m *Manager) SetCPUsMemory(ctx context.Context, next, want Resources) error
 		}
 	}
 	return nil
-}
-
-// GrowDisk grows the VM's disk to gb GiB: online if the VM runs, otherwise
-// the image file. The partition and filesystem inside the VM grow on its
-// next boot (cloud-init's growpart and resizefs run on every boot), or at
-// once with Conn.GrowRootFS.
-func (m *Manager) GrowDisk(ctx context.Context, gb int) error {
-	size := fmt.Sprintf("%dG", gb)
-	if st, err := m.State(ctx); err != nil {
-		return err
-	} else if st == Running {
-		_, err := m.virsh(ctx, "blockresize", config.VMName, m.disk(), size)
-		return err
-	}
-	_, err := m.run(ctx, "qemu-img", "resize", m.disk(), size)
-	return err
-}
-
-// DiskImageGB returns the size of the disk image file in GiB, or 0 if it
-// does not exist. Use it while no VM is defined; see Resources otherwise.
-func (m *Manager) DiskImageGB(ctx context.Context) (int, error) {
-	if _, err := os.Stat(m.disk()); errors.Is(err, os.ErrNotExist) {
-		return 0, nil
-	}
-	out, err := m.run(ctx, "qemu-img", "info", "--output=json", "-U", m.disk())
-	if err != nil {
-		return 0, err
-	}
-	var info struct {
-		VirtualSize int64 `json:"virtual-size"`
-	}
-	if err := json.Unmarshal([]byte(out), &info); err != nil {
-		return 0, fmt.Errorf("qemu-img info %s: %w", m.disk(), err)
-	}
-	return int(info.VirtualSize >> 30), nil
 }

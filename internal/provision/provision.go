@@ -17,6 +17,9 @@ import (
 //go:embed provision.sh
 var script string
 
+//go:embed move-home.sh
+var moveHome string
+
 // Dir is where the payload lives in the VM.
 const Dir = "/opt/tg-agent"
 
@@ -31,7 +34,8 @@ type File struct {
 }
 
 // Files returns the payload: takopi.toml (tg merged into currentTakopi, the
-// VM's current ~/.takopi/takopi.toml, empty if none) and provision.sh.
+// VM's current ~/.takopi/takopi.toml, empty if none), provision.sh and
+// move-home.sh, which provision.sh installs.
 func Files(tg config.Telegram, currentTakopi string) ([]File, error) {
 	tk, err := takopi.Merge(currentTakopi, tg)
 	if err != nil {
@@ -40,6 +44,7 @@ func Files(tg config.Telegram, currentTakopi string) ([]File, error) {
 	return []File{
 		{Path: path.Join(Dir, "takopi.toml"), Mode: 0o600, Content: tk},
 		{Path: path.Join(Dir, "provision.sh"), Mode: 0o700, Content: script},
+		{Path: path.Join(Dir, "move-home.sh"), Mode: 0o700, Content: moveHome},
 	}, nil
 }
 

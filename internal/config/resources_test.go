@@ -49,7 +49,7 @@ func TestParseDisk(t *testing.T) {
 
 func TestCheckResources(t *testing.T) {
 	h := Host{CPUs: 8, MemoryMB: 16384}
-	ok := VM{CPUs: 4, MemoryMB: 8192, DiskGB: 60}
+	ok := VM{CPUs: 4, MemoryMB: 8192, DiskGB: 60, SystemDiskGB: 30}
 	if w, err := ok.CheckResources(h, 0); err != nil || len(w) > 0 {
 		t.Fatalf("valid resources: %v %v", w, err)
 	}
@@ -64,6 +64,7 @@ func TestCheckResources(t *testing.T) {
 		"more than host":    {func(v *VM) { v.MemoryMB = 32768 }, 0, "only 16 GiB"},
 		"tiny disk":         {func(v *VM) { v.DiskGB = 5 }, 0, "at least 20 GiB"},
 		"shrink":            {func(v *VM) { v.DiskGB = 50 }, 60, "cannot shrink"},
+		"tiny system disk":  {func(v *VM) { v.SystemDiskGB = 10 }, 0, "system_disk_gb"},
 	} {
 		v := ok
 		tc.mutate(&v)

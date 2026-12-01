@@ -30,7 +30,7 @@ func Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := boot(ctx, m); err != nil {
+	if err := boot(ctx, m, bootTimeout(false)); err != nil {
 		return err
 	}
 	const topic = "General"
@@ -46,14 +46,14 @@ Use `+"`tg-agent status`"+` to get further connection infos.
 
 // boot creates or starts the VM, sets whether it starts with the Host, waits
 // until it is provisioned and logs Claude in if needed.
-func boot(ctx context.Context, m *vm.Manager) error {
+func boot(ctx context.Context, m *vm.Manager, sshTimeout time.Duration) error {
 	if err := m.EnsureRunning(ctx); err != nil {
 		return err
 	}
 	if err := applyAutostart(ctx, m); err != nil {
 		return err
 	}
-	c, err := m.Connect(ctx, 5*time.Minute)
+	c, err := m.Connect(ctx, sshTimeout)
 	if err != nil {
 		return err
 	}

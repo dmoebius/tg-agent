@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/dmoebius/tg-agent/internal/config"
+	"github.com/dmoebius/tg-agent/internal/vm"
 )
 
 func TestUpdateFlagsApply(t *testing.T) {
@@ -12,8 +14,8 @@ func TestUpdateFlagsApply(t *testing.T) {
 	if err != nil || got != v {
 		t.Fatalf("no flags changed the Config: %+v %v", got, err)
 	}
-	got, err = UpdateFlags{CPUs: 6, Memory: "16G", Disk: "100"}.apply(v)
-	want := config.VM{CPUs: 6, MemoryMB: 16384, DiskGB: 100, Network: "default"}
+	got, err = UpdateFlags{CPUs: 6, Memory: "16G", DataDisk: "100", SystemDisk: "40G"}.apply(v)
+	want := config.VM{CPUs: 6, MemoryMB: 16384, DiskGB: 100, SystemDiskGB: 40, Network: "default"}
 	if err != nil || got != want {
 		t.Fatalf("got %+v %v, want %+v", got, err, want)
 	}
@@ -40,5 +42,16 @@ func TestDescribeResource(t *testing.T) {
 		if got := describeResource(tc.current, tc.next, tc.cfg, "hint"); got != tc.want {
 			t.Errorf("got %q, want %q", got, tc.want)
 		}
+	}
+}
+
+func TestDescribeUsage(t *testing.T) {
+	// The VM's single disk as df reports it.
+	got := describeUsage(vm.FSUsage{Size: 61255049216, Used: 8985104384, Avail: 52253167616})
+	if got != "8.4 GiB used, 48.7 GiB free (15 %)" {
+		t.Errorf("got %q", got)
+	}
+	if got := describeUsage(vm.FSUsage{Size: 100 << 30, Used: 95 << 30, Avail: 5 << 30}); !strings.HasSuffix(got, "(95 %), nearly full") {
+		t.Errorf("got %q", got)
 	}
 }
