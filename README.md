@@ -98,6 +98,8 @@ Send `/topic <alias> @<branch>` in the forum: Takopi creates a new topic named a
 
 Inside the VM (user `agent`, passwordless sudo, so sessions can install packages themselves): GitHub CLI `gh`, GitLab CLI `glab`, Java + SDKMAN, Node LTS + pnpm, Playwright CLI with the system libraries for Chromium (no browsers preinstalled: sessions run `playwright install chromium`, which puts them into their own `~/.cache/ms-playwright`), Go, Python + uv, Claude Code, Takopi (systemd service `takopi`, working directory `~/work`).
 
+Provisioning also maintains a block of instructions for every Session in Claude's global `~/.claude/CLAUDE.md`, between `<!-- tg-agent: begin … -->` and `<!-- tg-agent: end -->`; the rest of the file is left alone. It currently tells Claude to create and change files under a repo's `.claude/` (e.g. skills) with Bash: Claude Code protects that directory from its Write and Edit tools, and in non-interactive sessions like Takopi's no permission rule (`Edit(.claude/skills/)` in `settings.json` or `settings.local.json`) lifts that.
+
 Provisioning installs from signed apt repositories wherever possible and does not pipe downloaded install scripts into a shell:
 
 - From Ubuntu: Go (newer toolchains required by a `go.mod` are downloaded and checksum-verified by Go itself), Python, pipx.
