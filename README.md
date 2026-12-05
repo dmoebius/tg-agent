@@ -34,6 +34,8 @@ Without flags it only reports.
 
 Writes the flags to the Config, then brings the running VM in line with the Config: attaches a data disk if the VM has none yet (see [Data disk](#data-disk)), grows the disks, sets CPUs and memory and autostart, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. `--data-disk` (`/home`) and `--system-disk` (Ubuntu and the tools) set the two disks independently; both only grow, and the VM uses the new space at once. `--disk` is the former name of `--data-disk` and still works. `--autostart=false` stops the VM from starting when the Host boots, `--autostart` turns it back on (see [Autostart](#autostart)).
 
+Provisioning runs in the VM as the systemd unit `tg-agent-provision`, and `update` shows its output. Ctrl-C therefore only stops watching: the provisioning goes on in the VM instead of breaking off halfway through apt. Follow it with `tg-agent sh sudo journalctl -fu tg-agent-provision`; the next `update` waits for it first. Each provisioning also starts with `dpkg --configure -a`, which finishes an install left half done, and apt waits up to 10 minutes for the lock of `unattended-upgrades`.
+
 New CPUs and memory, and moving `/home` to a new data disk, need a restart of the VM: `update` shows old and new values and asks before restarting (running Sessions are interrupted); without a terminal it refuses, and the change takes effect on the next `restart` (or `stop` and `start`).
 
 ### `tg-agent auth`

@@ -20,6 +20,16 @@ var script string
 //go:embed move-home.sh
 var moveHome string
 
+// RunDetached runs Provisioning in the VM as a systemd unit and shows its
+// output, so it goes on if the connection to the host breaks. Feed it to
+// `sudo bash -s wait|start` (see run-detached.sh).
+//
+//go:embed run-detached.sh
+var RunDetached string
+
+// Unit is the systemd unit Provisioning runs as during an Update.
+const Unit = "tg-agent-provision"
+
 // Dir is where the payload lives in the VM.
 const Dir = "/opt/tg-agent"
 
