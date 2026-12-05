@@ -97,9 +97,3 @@ func (c *Conn) RestartTakopi(ctx context.Context) error {
 func (c *Conn) TakopiConfig(ctx context.Context) (string, error) {
 	return c.r.Output(ctx, "cat ~/.takopi/takopi.toml 2>/dev/null || true")
 }
-
-// ClaudeLoggedIn reports whether Claude is logged in in the VM.
-func (c *Conn) ClaudeLoggedIn(ctx context.Context) bool {
-	_, err := c.r.Output(ctx, claudeAuthStatus)
-	return err == nil
-}

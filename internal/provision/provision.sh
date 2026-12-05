@@ -172,6 +172,13 @@ as_agent 'pipx list --short 2>/dev/null | grep -q "^uv " || rm -f ~/.local/bin/u
 as_agent 'pipx install --force uv'
 as_agent 'uv tool install -U takopi'
 
+# Claude signs in with the long-lived token from `tg-agent claude-token` if
+# there is one: login shells (Takopi's too) export it from the data disk.
+# Must stay the same as provision.ClaudeTokenProfileLine.
+as_agent 'grep -qF "claude/oauth-token" ~/.profile || cat >>~/.profile <<'"'"'EOP'"'"'
+if [ -r ~/.claude/oauth-token ]; then export CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.claude/oauth-token)"; fi
+EOP'
+
 # Instructions for every Session, in Claude's global CLAUDE.md. tg-agent owns
 # only the block between its markers and rewrites it; anything else the user
 # or a Session writes into the file stays.

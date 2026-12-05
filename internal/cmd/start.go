@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/dmoebius/tg-agent/internal/prompt"
 	"github.com/dmoebius/tg-agent/internal/vm"
 )
 
@@ -61,5 +60,5 @@ func boot(ctx context.Context, m *vm.Manager, sshTimeout time.Duration) error {
 	if err := c.WaitProvisioned(ctx); err != nil {
 		return err
 	}
-	return c.EnsureClaudeAuth(ctx, prompt.Interactive())
+	return ensureClaude(ctx, c)
 }

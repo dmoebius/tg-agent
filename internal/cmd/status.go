@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/dmoebius/tg-agent/internal/config"
 	"github.com/dmoebius/tg-agent/internal/telegram"
@@ -52,6 +53,15 @@ func Status(ctx context.Context) error {
 	field("IP", c.Host)
 	printHome(ctx, c, field)
 	field("Takopi", c.TakopiStatus(ctx))
+	if a, err := c.ClaudeAuth(ctx); err != nil {
+		field("Claude", "unknown: "+err.Error())
+	} else {
+		s := describeClaudeAuth(a)
+		if w := claudeAuthWarning(a, time.Now()); w != "" {
+			s += "; warning: " + w
+		}
+		field("Claude", s)
+	}
 	field("SSH", c.SSHCommand())
 	return nil
 }

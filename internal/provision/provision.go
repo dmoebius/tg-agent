@@ -78,3 +78,12 @@ write_files:
 	fmt.Fprintf(&b, "runcmd:\n  - %s\n", Command)
 	return b.String(), nil
 }
+
+// ClaudeTokenFile holds the long-lived token from `claude setup-token` in the
+// VM. It is on the data disk, so it survives a new system disk.
+const ClaudeTokenFile = "~/.claude/oauth-token"
+
+// ClaudeTokenProfileLine in ~/.profile hands the token to every login shell,
+// so Takopi (started with bash -l) and `tg-agent sh claude` use it. provision.sh
+// adds the same line.
+const ClaudeTokenProfileLine = `if [ -r ~/.claude/oauth-token ]; then export CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.claude/oauth-token)"; fi`
