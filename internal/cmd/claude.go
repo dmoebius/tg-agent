@@ -10,10 +10,10 @@ import (
 	"github.com/dmoebius/tg-agent/internal/vm"
 )
 
-// ClaudeToken signs Claude in the VM in with a long-lived token: it runs
+// Auth signs Claude in the VM in with a long-lived token: it runs
 // `claude setup-token` there, asks for the token it prints, stores it in the
 // VM and restarts Takopi. The VM must be running.
-func ClaudeToken(ctx context.Context) error {
+func Auth(ctx context.Context) error {
 	m, err := setup(ctx)
 	if err != nil {
 		return err
@@ -31,7 +31,7 @@ func ClaudeToken(ctx context.Context) error {
 // setupClaudeToken runs the token flow on the user's terminal.
 func setupClaudeToken(ctx context.Context, c *vm.Conn) error {
 	if !prompt.Interactive() {
-		return errors.New("setting up Claude's token needs a terminal; run `tg-agent claude-token` in one")
+		return errors.New("setting up Claude's token needs a terminal; run `tg-agent auth` in one")
 	}
 	fmt.Println(`Setting up a token for Claude that lasts a year (Claude subscription).
 Open the link shown below in your browser and approve; Claude then prints the
@@ -60,7 +60,7 @@ token. Copy it in one piece (it starts with "sk-ant-") and paste it here.`)
 		return err
 	}
 	if !a.UsesToken() {
-		return fmt.Errorf("the token is stored, but Claude does not accept it (auth method %q); run `tg-agent claude-token` again with a fresh token", a.Method)
+		return fmt.Errorf("the token is stored, but Claude does not accept it (auth method %q); run `tg-agent auth` again with a fresh token", a.Method)
 	}
 	fmt.Printf("Claude uses the token now, until about %s.\n", a.TokenExpires().Format(time.DateOnly))
 	fmt.Println("Restarting Takopi ...")
@@ -76,7 +76,7 @@ func ensureClaude(ctx context.Context, c *vm.Conn) error {
 	}
 	if !a.LoggedIn {
 		if !prompt.Interactive() {
-			return errors.New("Claude is not signed in in the VM; run `tg-agent claude-token` in a terminal")
+			return errors.New("Claude is not signed in in the VM; run `tg-agent auth` in a terminal")
 		}
 		fmt.Println("Claude is not signed in in the VM.")
 		return setupClaudeToken(ctx, c)
@@ -92,9 +92,9 @@ func ensureClaude(ctx context.Context, c *vm.Conn) error {
 func claudeAuthWarning(a vm.ClaudeAuth, now time.Time) string {
 	switch {
 	case a.UsesToken() && !a.TokenCreated.IsZero() && a.TokenExpires().Sub(now) < 30*24*time.Hour:
-		return fmt.Sprintf("Claude's token runs out around %s; renew it with `tg-agent claude-token`", a.TokenExpires().Format(time.DateOnly))
+		return fmt.Sprintf("Claude's token runs out around %s; renew it with `tg-agent auth`", a.TokenExpires().Format(time.DateOnly))
 	case !a.UsesToken() && !a.LoginExpires.IsZero() && a.LoginExpires.Sub(now) < 14*24*time.Hour:
-		return fmt.Sprintf("Claude's sign-in ends by %s, then the bot stops answering; run `tg-agent claude-token` for a token that lasts a year", a.LoginExpires.Local().Format(time.DateOnly))
+		return fmt.Sprintf("Claude's sign-in ends by %s, then the bot stops answering; run `tg-agent auth` for a token that lasts a year", a.LoginExpires.Local().Format(time.DateOnly))
 	}
 	return ""
 }
@@ -103,7 +103,7 @@ func claudeAuthWarning(a vm.ClaudeAuth, now time.Time) string {
 func describeClaudeAuth(a vm.ClaudeAuth) string {
 	switch {
 	case !a.LoggedIn:
-		return "not signed in (run `tg-agent claude-token`)"
+		return "not signed in (run `tg-agent auth`)"
 	case a.UsesToken() && a.TokenCreated.IsZero():
 		return "token"
 	case a.UsesToken():

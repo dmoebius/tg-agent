@@ -34,7 +34,7 @@ func TestDescribeClaudeAuth(t *testing.T) {
 		a    vm.ClaudeAuth
 		want string
 	}{
-		{vm.ClaudeAuth{}, "not signed in (run `tg-agent claude-token`)"},
+		{vm.ClaudeAuth{}, "not signed in (run `tg-agent auth`)"},
 		{vm.ClaudeAuth{LoggedIn: true, Method: "oauth_token", TokenCreated: created}, "token, set up 2026-12-05, lasts until about 2027-12-05"},
 		{vm.ClaudeAuth{LoggedIn: true, Method: "api_key"}, "signed in (api_key)"},
 	} {

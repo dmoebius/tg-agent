@@ -109,7 +109,7 @@ func (d *doctor) run(ctx context.Context) error {
 		d.fail("Claude: %v", err)
 	} else if !a.LoggedIn {
 		d.fail("Claude is not signed in in the VM")
-		d.hint("Run `tg-agent claude-token` to sign it in with a token that lasts a year.")
+		d.hint("Run `tg-agent auth` to sign it in with a token that lasts a year.")
 	} else {
 		d.ok("Claude is signed in: %s", describeClaudeAuth(a))
 		if w := claudeAuthWarning(a, time.Now()); w != "" {
