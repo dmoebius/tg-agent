@@ -137,12 +137,14 @@ func (c *Conn) Update(ctx context.Context, tg config.Telegram) error {
 		return err
 	}
 	type step struct{ desc, cmd, stdin string }
-	var steps []step
+	// A provisioning still running (e.g. from an Update interrupted with
+	// Ctrl-C) must end before its files are replaced.
+	steps := []step{{"wait for a running provisioning", "sudo bash -s wait", provision.RunDetached}}
 	for _, f := range files {
 		steps = append(steps, step{"upload " + f.Path, upload(f), f.Content})
 	}
 	steps = append(steps,
-		step{"provision", "sudo " + provision.Command, ""},
+		step{"provision", "sudo bash -s start", provision.RunDetached},
 		step{"restart", restartTakopi, ""},
 	)
 	for _, s := range steps {
@@ -152,6 +154,10 @@ func (c *Conn) Update(ctx context.Context, tg config.Telegram) error {
 			in = strings.NewReader(s.stdin)
 		}
 		if err := c.r.Run(ctx, c.out, in, s.cmd); err != nil {
+			if ctx.Err() != nil && s.desc == "provision" {
+				return fmt.Errorf("interrupted; the provisioning goes on in the VM. Follow it with "+
+					"`tg-agent sh sudo journalctl -fu %s`, or run `tg-agent update` again, which waits for it first", provision.Unit)
+			}
 			return fmt.Errorf("%s: %w", s.desc, err)
 		}
 	}
@@ -267,8 +273,9 @@ func parseHomeLayout(out string) HomeLayout {
 }
 
 // upload returns a command that writes stdin to f.Path with f.Mode, without
-// the content ever being readable by others.
+// the content ever being readable by others. It writes a new file and
+// renames it, so a bash still running the old script keeps reading that.
 func upload(f provision.File) string {
-	return fmt.Sprintf("sudo install -d -m 700 %s && sudo sh -c 'umask 077 && cat > %s && chmod %#o %s'",
-		provision.Dir, f.Path, f.Mode, f.Path)
+	return fmt.Sprintf("sudo install -d -m 700 %[1]s && sudo sh -c 'umask 077 && cat > %[2]s.new && chmod %#[3]o %[2]s.new && mv %[2]s.new %[2]s'",
+		provision.Dir, f.Path, f.Mode)
 }

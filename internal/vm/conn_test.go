@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dmoebius/tg-agent/internal/config"
+	"github.com/dmoebius/tg-agent/internal/provision"
 )
 
 // fakeVM records every command and answers by command prefix.
@@ -17,6 +18,7 @@ type fakeVM struct {
 	stdin   map[string]string // cmd -> stdin it received
 	outputs map[string]string // prefix -> output
 	fail    map[string]int    // prefix -> number of calls that fail
+	onFail  func()            // called when a command fails
 	calls   map[string]int    // prefix -> calls so far
 	tty     bool              // tty of the last Exec
 	execErr error             // returned by Exec
@@ -32,6 +34,9 @@ func (f *fakeVM) answer(cmd string) (string, error) {
 		if strings.HasPrefix(cmd, p) {
 			f.calls[p]++
 			if f.calls[p] <= n {
+				if f.onFail != nil {
+					f.onFail()
+				}
 				return "", errors.New("exit status 1")
 			}
 		}
@@ -93,8 +98,12 @@ func TestUpdateMergesIntoCurrentTakopiTomlAndRestarts(t *testing.T) {
 	if !strings.HasPrefix(script, "#!") {
 		t.Errorf("uploaded provision.sh starts with %.20q", script)
 	}
-	if p, r := indexOf(f.cmds, "sudo bash /opt/tg-agent/provision.sh"), indexOf(f.cmds, restartTakopi); p < 0 || r < p {
-		t.Errorf("want provisioning, then restart: %q", f.cmds)
+	w, u, p, r := indexOf(f.cmds, "sudo bash -s wait"), indexOf(f.cmds, "sudo install"), indexOf(f.cmds, "sudo bash -s start"), indexOf(f.cmds, restartTakopi)
+	if w < 0 || u < w || p < u || r < p {
+		t.Errorf("want wait, upload, provisioning, restart: %q", f.cmds)
+	}
+	if f.stdin["sudo bash -s start"] != provision.RunDetached {
+		t.Error("provisioning does not run detached")
 	}
 }
 
@@ -123,13 +132,24 @@ func TestUpdateReportsPendingReboot(t *testing.T) {
 
 func TestUpdateStopsAtFirstFailingStep(t *testing.T) {
 	f := newFake()
-	f.fail["sudo bash /opt/tg-agent/provision.sh"] = 1
+	f.fail["sudo bash -s start"] = 1
 	err := conn(f).Update(context.Background(), config.Telegram{})
 	if err == nil || !strings.HasPrefix(err.Error(), "provision:") {
 		t.Fatalf("err = %v", err)
 	}
 	if indexOf(f.cmds, restartTakopi) >= 0 {
 		t.Error("restarted Takopi after a failed step")
+	}
+}
+
+func TestUpdateInterruptedSaysProvisioningGoesOn(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	f := newFake()
+	f.fail["sudo bash -s start"] = 1
+	f.onFail = cancel // Ctrl-C while provisioning
+	err := conn(f).Update(ctx, config.Telegram{})
+	if err == nil || !strings.Contains(err.Error(), "goes on in the VM") || !strings.Contains(err.Error(), "journalctl -fu tg-agent-provision") {
+		t.Fatalf("err = %v", err)
 	}
 }
 

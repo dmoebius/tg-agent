@@ -11,7 +11,12 @@ export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a UCF_FORCE_CONFFOLD=1
 cat >/etc/apt/apt.conf.d/90tg-agent <<'EOT'
 APT::Get::Assume-Yes "true";
 Dpkg::Options { "--force-confdef"; "--force-confold"; };
+// Wait for unattended-upgrades instead of failing on its lock.
+DPkg::Lock::Timeout "600";
 EOT
+# Finish what an interrupted dpkg run left half done (e.g. after the VM was
+# forced off during an upgrade); does nothing when all is fine.
+dpkg --configure -a
 A=agent
 H=/home/$A
 as_agent() { sudo -u $A -H bash -lc "$1"; }
