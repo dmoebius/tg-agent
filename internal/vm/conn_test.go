@@ -133,46 +133,6 @@ func TestUpdateStopsAtFirstFailingStep(t *testing.T) {
 	}
 }
 
-func TestEnsureClaudeAuth(t *testing.T) {
-	t.Run("already logged in", func(t *testing.T) {
-		f := newFake()
-		if err := conn(f).EnsureClaudeAuth(context.Background(), true); err != nil {
-			t.Fatal(err)
-		}
-		if len(f.cmds) != 1 {
-			t.Errorf("cmds = %q", f.cmds)
-		}
-	})
-	t.Run("not interactive", func(t *testing.T) {
-		f := newFake()
-		f.fail[claudeAuthStatus] = 1
-		err := conn(f).EnsureClaudeAuth(context.Background(), false)
-		if err == nil || !strings.Contains(err.Error(), "ssh agent@vm") {
-			t.Fatalf("err = %v", err)
-		}
-	})
-	t.Run("login then restart", func(t *testing.T) {
-		f := newFake()
-		f.fail[claudeAuthStatus] = 1 // fails once, succeeds after login
-		if err := conn(f).EnsureClaudeAuth(context.Background(), true); err != nil {
-			t.Fatal(err)
-		}
-		if indexOf(f.cmds, "bash -lc 'claude auth login") < 0 || f.cmds[len(f.cmds)-1] != restartTakopi {
-			t.Errorf("cmds = %q", f.cmds)
-		}
-	})
-	t.Run("login aborted", func(t *testing.T) {
-		f := newFake()
-		f.fail[claudeAuthStatus] = 2
-		if err := conn(f).EnsureClaudeAuth(context.Background(), true); err == nil {
-			t.Fatal("expected error")
-		}
-		if indexOf(f.cmds, restartTakopi) >= 0 {
-			t.Error("restarted Takopi without login")
-		}
-	})
-}
-
 func TestWaitProvisioned(t *testing.T) {
 	f := newFake()
 	if err := conn(f).WaitProvisioned(context.Background()); err != nil {

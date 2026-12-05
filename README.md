@@ -20,7 +20,7 @@ Shuts the running VM down and starts it again, like `stop` followed by `start` (
 
 ### `tg-agent status`
 
-Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory, data disk and system disk size (flagging values pending a restart or differing from the Config; while the VM runs also how full each disk is, warning from 90 %), autostart, IP, whether `/home` still waits to move to the data disk or an old copy of it is left, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
+Show config file and `data_dir` paths, Forum link, VM state, CPUs, memory, data disk and system disk size (flagging values pending a restart or differing from the Config; while the VM runs also how full each disk is, warning from 90 %), autostart, IP, how Claude is signed in (and when that ends), whether `/home` still waits to move to the data disk or an old copy of it is left, Takopi service, SSH command. Warns if Docker runs on the Host while libvirt does not use `firewall_backend = "iptables"` (see [Docker on the Host](#docker-on-the-host)).
 
 ### `tg-agent doctor [--fix]`
 
@@ -35,6 +35,10 @@ Without flags it only reports.
 Writes the flags to the Config, then brings the running VM in line with the Config: attaches a data disk if the VM has none yet (see [Data disk](#data-disk)), grows the disks, sets CPUs and memory and autostart, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. `--data-disk` (`/home`) and `--system-disk` (Ubuntu and the tools) set the two disks independently; both only grow, and the VM uses the new space at once. `--disk` is the former name of `--data-disk` and still works. `--autostart=false` stops the VM from starting when the Host boots, `--autostart` turns it back on (see [Autostart](#autostart)).
 
 New CPUs and memory, and moving `/home` to a new data disk, need a restart of the VM: `update` shows old and new values and asks before restarting (running Sessions are interrupted); without a terminal it refuses, and the change takes effect on the next `restart` (or `stop` and `start`).
+
+### `tg-agent claude-token`
+
+Signs Claude in the VM in with a token that lasts a year. It runs `claude setup-token` in the VM: open the link it shows in your browser and approve, then paste the token it prints (it starts with `sk-ant-`). tg-agent stores it in the VM in `~/.claude/oauth-token` (mode 600, on the data disk), makes login shells export it as `CLAUDE_CODE_OAUTH_TOKEN` (`~/.profile`), checks that Claude accepts it and restarts Takopi. Run it again to renew the token. Needs a terminal and a Claude subscription. See [Claude sign-in](#claude-sign-in).
 
 ### `tg-agent shell` (aliases `sh`, `ssh`) `[<command> [<args>...]]`
 
@@ -56,7 +60,11 @@ Start over. `delete` shuts the VM down (forced off after 30 s) and removes it fr
 Prerequisites (checked on start, including install hints): `virsh`, `virt-install`, `qemu-img`, `ssh`, running libvirtd with network `default`, `/dev/kvm`.
 
 1. On first run, `tg-agent start` interactively asks for the bot token, then asks you to post a message mentioning the bot in the forum; from that message it detects the forum chat ID and your Telegram user ID and offers them as defaults (manual entry works too). At least one allowed user ID is required. Everything is stored in `~/.config/tg-agent/config.toml` (0600). Beforehand: create a bot via @BotFather and a group with Topics enabled. The setup then prints a link (`https://t.me/<bot>?startgroup=true&admin=manage_topics`) that adds the bot to the group as admin with just "Manage Topics" (a bot cannot promote itself). `start` and `update` verify this right, because Takopi refuses to run without it; interactively they wait until it is granted.
-2. It then creates the VM (takes a few minutes the first time) and interactively runs `claude auth login --claudeai` in the VM (Claude subscription).
+2. It then creates the VM (takes a few minutes the first time) and signs Claude in with `tg-agent claude-token` (Claude subscription).
+
+### Claude sign-in
+
+A sign-in with `claude auth login` ends after a few weeks, and using Claude does not extend it; then the bot stops answering. tg-agent therefore signs Claude in with a token from `claude setup-token`, which lasts a year and is meant for unattended use. `start` sets it up when Claude is not signed in; `tg-agent claude-token` sets it up or renews it at any time. The token takes precedence over a sign-in from `claude auth login`. `status` and `doctor` show how Claude is signed in and warn two weeks before a sign-in ends and a month before the token runs out. A token cannot use Remote Control or claude.ai connectors; locally configured MCP servers work.
 
 VM resources default to half of the Host's CPUs, 8 GiB memory, a 60 GiB data disk and a 30 GiB system disk (`cpus`, `memory_mb`, `disk_gb`, `system_disk_gb` in `[vm]` of `config.toml`). Limits: 1 up to the Host's CPUs, at least 2 GiB memory (warning above 75 % of the Host's), at least 20 GiB for each disk.
 

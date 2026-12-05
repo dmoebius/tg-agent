@@ -105,11 +105,16 @@ func (d *doctor) run(ctx context.Context) error {
 
 	d.checkTakopiConfig(ctx, c, cfg.Telegram)
 
-	if c.ClaudeLoggedIn(ctx) {
-		d.ok("Claude is logged in")
+	if a, err := c.ClaudeAuth(ctx); err != nil {
+		d.fail("Claude: %v", err)
+	} else if !a.LoggedIn {
+		d.fail("Claude is not signed in in the VM")
+		d.hint("Run `tg-agent claude-token` to sign it in with a token that lasts a year.")
 	} else {
-		d.fail("Claude is not logged in in the VM")
-		d.hint("Run `tg-agent start` to log in.")
+		d.ok("Claude is signed in: %s", describeClaudeAuth(a))
+		if w := claudeAuthWarning(a, time.Now()); w != "" {
+			d.info("%s", w)
+		}
 	}
 
 	// A failing Takopi stays "active", so only its log shows whether it

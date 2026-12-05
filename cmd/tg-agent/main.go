@@ -206,6 +206,22 @@ Exits with status 1 if problems remain.`,
 	}
 	doctor.Flags().BoolVar(&fix, "fix", false, "repair what can be repaired (may ask for your sudo password)")
 
-	root.AddCommand(start, stop, restart, status, update, shell, del, doctor)
+	claudeToken := &cobra.Command{
+		Use:   "claude-token",
+		Short: "Sign Claude in the VM in with a token that lasts a year",
+		Long: `Runs "claude setup-token" in the VM: open the link it shows in your browser
+and approve, then paste the token it prints. tg-agent stores the token in the
+VM (~/.claude/oauth-token, readable only by the agent user, on the data disk)
+and restarts Takopi, so every session signs in with it.
+
+A token lasts a year (Claude subscription needed), unlike a sign-in with
+"claude auth login", which ends after a few weeks. Run it again to renew the
+token; status and doctor warn a month before it runs out. "tg-agent start"
+runs it when Claude is not signed in. Needs a terminal.`,
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error { return cmd.ClaudeToken(c.Context()) },
+	}
+
+	root.AddCommand(start, stop, restart, status, update, claudeToken, shell, del, doctor)
 	return root
 }

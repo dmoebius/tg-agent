@@ -33,8 +33,7 @@ type Conn struct {
 }
 
 const (
-	claudeAuthStatus = `bash -lc 'claude auth status --text'`
-	restartTakopi    = "sudo systemctl restart takopi"
+	restartTakopi = "sudo systemctl restart takopi"
 )
 
 // SSHCommand returns the ssh command line users can paste to log in.
@@ -87,27 +86,6 @@ func (c *Conn) WaitProvisioned(ctx context.Context) error {
 		return fmt.Errorf("provisioning failed, see /var/log/cloud-init-output.log in the VM: %w", err)
 	}
 	return nil
-}
-
-// EnsureClaudeAuth logs Claude in (subscription) if it is not yet, then
-// restarts Takopi so it picks up the credentials. The login needs the user's
-// terminal; without one (interactive false) it returns instructions instead.
-func (c *Conn) EnsureClaudeAuth(ctx context.Context, interactive bool) error {
-	if _, err := c.r.Output(ctx, claudeAuthStatus); err == nil {
-		return nil
-	}
-	if !interactive {
-		return fmt.Errorf("Claude is not logged in; run `%s` and then `claude auth login`", c.r.Command())
-	}
-	fmt.Fprintln(c.out, "Claude is not logged in. Starting `claude auth login` (Claude subscription) ...")
-	if err := c.r.Interactive(ctx, `bash -lc 'claude auth login --claudeai'`); err != nil {
-		return fmt.Errorf("claude auth login: %w", err)
-	}
-	if _, err := c.r.Output(ctx, claudeAuthStatus); err != nil {
-		return errors.New("Claude login did not complete")
-	}
-	_, err := c.r.Output(ctx, restartTakopi)
-	return err
 }
 
 // TakopiStatus returns the state of the Takopi service, e.g. "active (for

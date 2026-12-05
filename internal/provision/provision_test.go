@@ -72,3 +72,9 @@ func TestScriptsAreValidBash(t *testing.T) {
 		}
 	}
 }
+
+func TestScriptAddsClaudeTokenProfileLine(t *testing.T) {
+	if !strings.Contains(script, "\n"+ClaudeTokenProfileLine+"\n") {
+		t.Errorf("provision.sh does not add ClaudeTokenProfileLine:\n%s", ClaudeTokenProfileLine)
+	}
+}
