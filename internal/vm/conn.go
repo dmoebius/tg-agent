@@ -145,7 +145,7 @@ func (c *Conn) Update(ctx context.Context, tg config.Telegram) error {
 	}
 	steps = append(steps,
 		step{"provision", "sudo bash -s start", provision.RunDetached},
-		step{"restart", restartTakopi, ""},
+		step{"restart Takopi", restartTakopi, ""},
 	)
 	for _, s := range steps {
 		fmt.Fprintf(c.out, "==> %s\n", s.desc)
