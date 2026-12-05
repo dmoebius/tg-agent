@@ -187,6 +187,23 @@ import os, re
 path = os.path.expanduser("~/.claude/CLAUDE.md")
 begin, end = "<!-- tg-agent: begin (rewritten by tg-agent update) -->", "<!-- tg-agent: end -->"
 block = begin + """
+# Working with the user over Takopi (Telegram)
+
+The user chats from Telegram through Takopi; Claude runs in a VM the user
+cannot reach. These rules hold in every project.
+
+- **Short replies.** Telegram cuts long messages: keep each reply under about
+  3,500 characters; split longer content across turns or write it to a file
+  in the repo.
+- **Lists, not tables.** Telegram shows Markdown tables as raw text.
+- **At most 6 questions per round** when grilling or asking for decisions,
+  each one short.
+- **Foreground subagents.** Takopi relays only the answer to the user's own
+  message; a reply written later on a background-task notification never
+  reaches Telegram. Start subagents with `run_in_background: false` (several
+  in one message still run in parallel) and report their results in the same
+  turn. Say up front when a turn will take long.
+
 # Working in the tg-agent VM
 
 - Files under a repository's `.claude/` directory (for example skills in
