@@ -55,21 +55,36 @@ func TestCheckClaudeToken(t *testing.T) {
 }
 
 func TestStoreClaudeToken(t *testing.T) {
-	f := newFake()
 	token := "sk-ant-oat01-" + strings.Repeat("x", 90)
+	f := newFake()
+	f.outputs[claudeTryTokenCmd] = "OK\n"
 	if err := conn(f).StoreClaudeToken(context.Background(), token); err != nil {
 		t.Fatal(err)
 	}
-	store := f.cmds[0]
-	if strings.Contains(store, token) || !strings.Contains(store, "umask 077") || f.stdin[store] != token+"\n" {
-		t.Errorf("token must go over stdin into a private file: %q", store)
+	write := f.cmds[0]
+	if !strings.Contains(write, "umask 077") || !strings.HasSuffix(write, "oauth-token.new") || f.stdin[write] != token+"\n" {
+		t.Errorf("token must go over stdin into a private file first: %q", write)
 	}
-	if !strings.Contains(f.cmds[1], ">> ~/.profile") || !strings.Contains(f.cmds[1], "CLAUDE_CODE_OAUTH_TOKEN") {
-		t.Errorf("profile: %q", f.cmds[1])
+	if f.cmds[1] != claudeTryTokenCmd || !strings.HasPrefix(f.cmds[2], "mv ") || !strings.Contains(f.cmds[3], ">> ~/.profile") {
+		t.Errorf("order: write, try, activate, profile: %q", f.cmds)
 	}
-	if strings.Contains(f.cmds[1], token) {
-		t.Error("token on a command line")
+	for _, c := range f.cmds {
+		if strings.Contains(c, token) {
+			t.Errorf("token on a command line: %q", c)
+		}
 	}
+
+	// A token Claude rejects is discarded and never activated.
+	f = newFake()
+	f.outputs[claudeTryTokenCmd] = "Invalid API key · Please run /login\n"
+	err := conn(f).StoreClaudeToken(context.Background(), token)
+	if err == nil || !strings.Contains(err.Error(), "nothing changed") {
+		t.Fatalf("rejected token: %v", err)
+	}
+	if indexOf(f.cmds, "mv ") >= 0 || indexOf(f.cmds, "rm -f ~/.claude/oauth-token.new") < 0 {
+		t.Errorf("rejected token activated or not removed: %q", f.cmds)
+	}
+
 	if err := conn(newFake()).StoreClaudeToken(context.Background(), "nope"); err == nil {
 		t.Error("bad token stored")
 	}
@@ -79,10 +94,12 @@ func TestStoreClaudeToken(t *testing.T) {
 // checks the line arrives unchanged and works.
 func TestStoreClaudeTokenProfileRuns(t *testing.T) {
 	f := newFake()
+	f.outputs[claudeTryTokenCmd] = "OK"
 	token := "sk-ant-oat01-" + strings.Repeat("y", 90)
 	if err := conn(f).StoreClaudeToken(context.Background(), token); err != nil {
 		t.Fatal(err)
 	}
+	write, activate, profile := f.cmds[0], f.cmds[2], f.cmds[3]
 	home := t.TempDir()
 	run := func(cmd string) string {
 		c := exec.Command("bash", "-c", cmd)
@@ -94,22 +111,38 @@ func TestStoreClaudeTokenProfileRuns(t *testing.T) {
 		return string(out)
 	}
 	run("touch ~/.profile")
-	run(f.cmds[1])
-	run(f.cmds[1]) // twice: added once
+	run(profile)
+	run(profile) // twice: added once
 	b, _ := os.ReadFile(filepath.Join(home, ".profile"))
 	if string(b) != provision.ClaudeTokenProfileLine+"\n" {
 		t.Fatalf(".profile = %q", b)
 	}
-	c := exec.Command("bash", "-c", f.cmds[0])
+	c := exec.Command("bash", "-c", write)
 	c.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
-	c.Stdin = strings.NewReader(f.stdin[f.cmds[0]])
+	c.Stdin = strings.NewReader(f.stdin[write])
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("store: %v\n%s", err, out)
 	}
+	run(activate)
 	if fi, _ := os.Stat(filepath.Join(home, ".claude", "oauth-token")); fi == nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("token file mode: %v", fi)
 	}
 	if got := run(". ~/.profile; printf %s \"$CLAUDE_CODE_OAUTH_TOKEN\""); got != token {
 		t.Fatalf("exported %q", got)
+	}
+}
+
+func TestAnsweredOK(t *testing.T) {
+	for out, want := range map[string]bool{
+		"OK\n":                     true,
+		"OK.":                      true,
+		"Warning: something\nOK\n": true,
+		"Failed to authenticate. API Error: 401 OAuth access token is invalid.": false,
+		"":           false,
+		"OK, but no": false,
+	} {
+		if got := answeredOK(out); got != want {
+			t.Errorf("%q: got %v", out, got)
+		}
 	}
 }

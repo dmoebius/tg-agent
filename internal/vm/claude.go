@@ -97,14 +97,24 @@ func CheckClaudeToken(token string) error {
 
 // StoreClaudeToken saves token in the VM, readable only by the agent user,
 // and makes login shells export it (see provision.ClaudeTokenProfileLine).
-// The token goes over SSH's stdin, never onto a command line.
+// It first tries the token with a tiny request: a token that does not work
+// would take precedence over a working sign-in and silence the bot, so a
+// failing one is discarded and nothing changes. The token goes over SSH's
+// stdin, never onto a command line.
 func (c *Conn) StoreClaudeToken(ctx context.Context, token string) error {
 	if err := CheckClaudeToken(token); err != nil {
 		return err
 	}
 	f := provision.ClaudeTokenFile
-	store := fmt.Sprintf("umask 077 && mkdir -p ~/.claude && cat > %[1]s.new && mv %[1]s.new %[1]s", f)
-	if err := c.r.Run(ctx, c.out, strings.NewReader(token+"\n"), store); err != nil {
+	if err := c.r.Run(ctx, c.out, strings.NewReader(token+"\n"), "umask 077 && mkdir -p ~/.claude && cat > "+f+".new"); err != nil {
+		return fmt.Errorf("store the token in the VM: %w", err)
+	}
+	out, err := c.r.Output(ctx, claudeTryTokenCmd)
+	if err != nil || !answeredOK(out) {
+		_, _ = c.r.Output(ctx, "rm -f "+f+".new")
+		return fmt.Errorf("Claude does not accept the token, nothing changed (%v):\n%s", err, strings.TrimSpace(out))
+	}
+	if err := c.r.Run(ctx, c.out, nil, "mv "+f+".new "+f); err != nil {
 		return fmt.Errorf("store the token in the VM: %w", err)
 	}
 	profile := "grep -qF " + shellQuote("claude/oauth-token") + " ~/.profile || echo " +
@@ -114,3 +124,14 @@ func (c *Conn) StoreClaudeToken(ctx context.Context, token string) error {
 	}
 	return nil
 }
+
+// answeredOK reports whether Claude's last line of output is "OK".
+func answeredOK(out string) bool {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	return strings.Trim(strings.TrimSpace(lines[len(lines)-1]), ".!") == "OK"
+}
+
+// claudeTryTokenCmd sends one tiny request with the token waiting in
+// oauth-token.new, overriding whatever the login shell exports.
+var claudeTryTokenCmd = "bash -lc " + shellQuote(
+	`CLAUDE_CODE_OAUTH_TOKEN="$(cat `+provision.ClaudeTokenFile+`.new)" claude -p "Reply with the single word OK." 2>&1`)
