@@ -216,6 +216,10 @@ cannot reach. These rules hold in every project.
   tools here: Claude Code protects `.claude/`, and no permission rule lifts
   that in non-interactive sessions. Create and change them with Bash instead
   (`mkdir -p`, a heredoc, `sed`, `python3`).
+- Language servers for TypeScript, Go and Python are set up: to find
+  definitions, references, implementations or callers, prefer the LSP tool
+  over Grep. In a TypeScript project with TypeScript 7 in node_modules the
+  TypeScript server cannot start (7 has no tsserver).
 """ + end
 os.makedirs(os.path.dirname(path), exist_ok=True)
 try:
@@ -232,6 +236,23 @@ with open(tmp, "w") as f:
     f.write(text)
 os.replace(tmp, path)
 EOT
+
+# Code intelligence for Claude in TypeScript, Go and Python: language
+# servers plus Claude Code's official LSP plugins, which give Claude an LSP
+# tool (definitions, references, symbols, call hierarchy) and the server's
+# errors after each edit. TypeScript 6 is the last release with the
+# tsserver typescript-language-server needs (7 is the native rewrite).
+npm install -g typescript-language-server typescript@6 pyright
+as_agent 'go install golang.org/x/tools/gopls@latest'
+# Plugins live in ~/.claude (data disk); a failure (e.g. GitHub unreachable)
+# must not stop Provisioning.
+as_agent 'set -e
+claude plugin install typescript-lsp --marketplace anthropics/claude-plugins-official
+claude plugin marketplace update claude-plugins-official
+for p in typescript-lsp gopls-lsp pyright-lsp; do
+  claude plugin install "$p@claude-plugins-official"
+  claude plugin update "$p@claude-plugins-official"
+done' || echo "warning: could not install or update Claude's LSP plugins" >&2
 
 # Git: keep Takopi's per-branch worktrees out of `git status`
 as_agent 'mkdir -p ~/.config/git && touch ~/.config/git/ignore && git config --global core.excludesfile ~/.config/git/ignore'
