@@ -177,6 +177,26 @@ as_agent 'pipx list --short 2>/dev/null | grep -q "^uv " || rm -f ~/.local/bin/u
 as_agent 'pipx install --force uv'
 as_agent 'uv tool install -U takopi'
 
+# Serena (MCP server, from PyPI via uv): code intelligence for Claude through
+# language servers, e.g. find references, rename a symbol across the project,
+# replace a function's body. It downloads most language servers itself into
+# ~/.serena on first use; Go needs gopls. Registered for every Project (it
+# finds the Project from the Session's working directory) and allowed in the
+# user settings, since Takopi's --allowedTools lists no MCP tools.
+as_agent 'go install golang.org/x/tools/gopls@latest'
+as_agent 'uv tool install -U serena-agent'
+as_agent 'set -euo pipefail
+claude mcp remove --scope user serena >/dev/null 2>&1 || true
+claude mcp add --scope user serena -- serena start-mcp-server --context claude-code \
+  --project-from-cwd --enable-web-dashboard false --open-web-dashboard false
+f=~/.claude/settings.json
+[ -s "$f" ] || echo "{}" >"$f"
+tmp=$(mktemp ~/.claude/settings.json.XXXXXX)
+trap "rm -f \"$tmp\"" EXIT
+jq --indent 2 ".permissions.allow = ((.permissions.allow // []) as \$have | \$have + ([\"mcp__serena\"] - \$have))" "$f" >"$tmp"
+chmod 600 "$tmp"
+mv "$tmp" "$f"'
+
 # Claude signs in with the long-lived token from `tg-agent claude-token` if
 # there is one: login shells (Takopi's too) export it from the data disk.
 # Must stay the same as provision.ClaudeTokenProfileLine.
@@ -216,6 +236,10 @@ cannot reach. These rules hold in every project.
   tools here: Claude Code protects `.claude/`, and no permission rule lifts
   that in non-interactive sessions. Create and change them with Bash instead
   (`mkdir -p`, a heredoc, `sed`, `python3`).
+- Serena (MCP) gives code intelligence through language servers for TypeScript,
+  Python, Go and many more: to find definitions, references or callers, to
+  rename a symbol across the project or to replace a function's body, use
+  Serena instead of Grep, sed or hand edits.
 """ + end
 os.makedirs(os.path.dirname(path), exist_ok=True)
 try:
