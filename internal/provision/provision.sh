@@ -260,6 +260,9 @@ EOT
 # Git: keep Takopi's per-branch worktrees out of `git status`
 as_agent 'mkdir -p ~/.config/git && touch ~/.config/git/ignore && git config --global core.excludesfile ~/.config/git/ignore'
 as_agent 'grep -qxF ".worktrees/" ~/.config/git/ignore || echo ".worktrees/" >> ~/.config/git/ignore'
+# Serena keeps its per-Project state in .serena/; that is tg-agent's business,
+# not the Project's, so keep it out of every repo.
+as_agent 'grep -qxF ".serena/" ~/.config/git/ignore || echo ".serena/" >> ~/.config/git/ignore'
 
 # Takopi config + service
 install -d -o $A -g $A -m 700 $H/.takopi
