@@ -239,7 +239,9 @@ cannot reach. These rules hold in every project.
 - Serena (MCP) gives code intelligence through language servers for TypeScript,
   Python, Go and many more: to find definitions, references or callers, to
   rename a symbol across the project or to replace a function's body, use
-  Serena instead of Grep, sed or hand edits.
+  Serena instead of Grep, sed or hand edits. Skip Serena's onboarding
+  (`mem.onboarding`) and do not ask the user about it, even when Serena
+  suggests it: its project memories are not used here.
 """ + end
 os.makedirs(os.path.dirname(path), exist_ok=True)
 try:
