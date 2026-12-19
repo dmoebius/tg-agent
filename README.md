@@ -30,7 +30,7 @@ Without flags it only reports.
 
 `--fix` also repairs what it can: starts a stopped VM, removes a webhook, lets the VM's traffic through Docker's firewall on the Host (asks for your sudo password; every sudo command is printed before it runs) and restarts Takopi. Exits with status 1 if problems remain.
 
-### `tg-agent update [--cpus N] [--memory SIZE] [--data-disk SIZE] [--system-disk SIZE] [--autostart[=false]]`
+### `tg-agent update [--cpus N] [--memory SIZE] [--data-disk SIZE] [--system-disk SIZE] [--autostart[=false]] [--gpu virgl|none]`
 
 Writes the flags to the Config, then brings the running VM in line with the Config: attaches a data disk if the VM has none yet (see [Data disk](#data-disk)), grows the disks, sets CPUs and memory and autostart, merges the Telegram settings into Takopi's config, re-runs the provisioning script (apt upgrade, installs new tools, upgrades Claude, Takopi etc.), restarts Takopi. Values changed by hand in `config.toml` are applied too. `SIZE` takes units (`16G`, `16384M`); a plain number means GiB. `--data-disk` (`/home`) and `--system-disk` (Ubuntu and the tools) set the two disks independently; both only grow, and the VM uses the new space at once. `--disk` is the former name of `--data-disk` and still works. `--autostart=false` stops the VM from starting when the Host boots, `--autostart` turns it back on (see [Autostart](#autostart)).
 
@@ -84,6 +84,12 @@ VMs created before the data disk existed have only one disk. `tg-agent update` m
 4. The old `/home` stays on the system disk in `/var/backups/tg-agent-home-<date>`. `status` shows it; delete it once everything works: `tg-agent sh sudo rm -rf /var/backups/tg-agent-home-<date>`.
 
 Without a terminal `update` does not restart the VM; the move then happens at the next `tg-agent restart`.
+
+### GPU
+
+By default the VM has no GPU and renders OpenGL in software (llvmpipe). With `tg-agent update --gpu virgl` (`gpu = "virgl"` in `[vm]`) it gets a virtio-gpu with 3D acceleration whose OpenGL calls run on the Host's GPU through VirGL, up to OpenGL 4.6; the Host keeps using its GPU as before. There is no display (`egl-headless`): programs render offscreen, e.g. SDL3 with `SDL_VIDEO_DRIVER=offscreen` or headless Chromium. It takes effect when the VM restarts; `update` asks for that. `--gpu none` turns it off again.
+
+The Host needs a GPU render node (`/dev/dri/renderD*`) and QEMU's OpenGL modules (on Ubuntu `qemu-system-modules-opengl`, recommended by `qemu-system-x86`); `start` and `update` check both. `status` shows the renderer the VM sees: `virgl (…)` means the Host's GPU, `llvmpipe` software. Vulkan in the VM (Venus) is not supported: on Intel Meteor Lake it needs QEMU 11, Ubuntu 26.04 has 10.2.
 
 ### Autostart
 

@@ -102,7 +102,7 @@ interrupted. Fails if the VM is not running; use "tg-agent start" then.`,
 		autostart bool
 	)
 	update := &cobra.Command{
-		Use:   "update [--cpus N] [--memory SIZE] [--data-disk SIZE] [--system-disk SIZE] [--autostart[=false]]",
+		Use:   "update [--cpus N] [--memory SIZE] [--data-disk SIZE] [--system-disk SIZE] [--autostart[=false]] [--gpu virgl|none]",
 		Short: "Apply the config to the VM, re-run provisioning (install and upgrade tools), restart Takopi",
 		Long: `Writes the given flags to the config, then brings the running VM in
 line with the config: grows its disks, sets its CPUs and memory and whether it
@@ -124,11 +124,14 @@ without flags reconciles the VM with the config.
                       e.g. 40G; a plain number means GiB
   --autostart         start the VM when the host boots (the default);
                       --autostart=false turns that off.
+  --gpu virgl|none    virgl gives the VM OpenGL (up to 4.6) on the host's GPU
+                      through virtio-gpu; none (the default) leaves it with
+                      software rendering. Takes effect when the VM restarts.
 
 Both disks only grow, independently of each other; the VM uses the new space
 at once. --disk is the former name of --data-disk.
 
-New CPUs and memory, and moving /home to the data disk, take effect when the
+New CPUs and memory, a GPU change and moving /home to the data disk take effect when the
 VM restarts. update shows what changes and asks whether to restart the VM now
 (running sessions are interrupted); without a terminal it refuses, and the
 change takes effect on the next start of the VM.`,
@@ -146,6 +149,7 @@ change takes effect on the next start of the VM.`,
 	update.Flags().StringVar(&upd.SystemDisk, "system-disk", "", "system disk size, e.g. 40G (plain number: GiB); can only grow")
 	update.Flags().StringVar(&upd.DataDisk, "disk", "", "former name of --data-disk")
 	_ = update.Flags().MarkDeprecated("disk", "use --data-disk")
+	update.Flags().StringVar(&upd.GPU, "gpu", "", "GPU: virgl (OpenGL on the host's GPU) or none")
 	update.Flags().BoolVar(&autostart, "autostart", false, "start the VM when the host boots; --autostart=false turns it off (not given: keep the config's value)")
 
 	shell := &cobra.Command{

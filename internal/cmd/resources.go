@@ -19,6 +19,7 @@ type UpdateFlags struct {
 	DataDisk   string // e.g. "100G"; a plain number means GiB
 	SystemDisk string // e.g. "40G"; a plain number means GiB
 	Autostart  *bool  // nil: not set
+	GPU        string // config.GPUNone or config.GPUVirgl; "" keeps the Config's
 }
 
 // apply returns v with the flags set in f.
@@ -44,6 +45,9 @@ func (f UpdateFlags) apply(v config.VM) (config.VM, error) {
 	}
 	if f.Autostart != nil {
 		v.Autostart = *f.Autostart
+	}
+	if f.GPU != "" {
+		v.GPU = f.GPU
 	}
 	return v, nil
 }
@@ -127,13 +131,16 @@ func askSize(label, def string, parse func(string) (int, error)) (int, error) {
 // prepared for its next boot takes effect: new CPUs and memory, and moving
 // /home to the data disk (moveHome). Without a terminal it refuses, because a
 // restart interrupts running sessions.
-func restartAfterUpdate(ctx context.Context, m *vm.Manager, current, want vm.Resources, moveHome bool) error {
+func restartAfterUpdate(ctx context.Context, m *vm.Manager, current, want vm.Resources, moveHome bool, gpu string) error {
 	fmt.Println("\nThe VM must restart to complete the update:")
 	if current.CPUs != want.CPUs {
 		fmt.Printf("  CPUs:   %d -> %d\n", current.CPUs, want.CPUs)
 	}
 	if current.MemoryMB != want.MemoryMB {
 		fmt.Printf("  Memory: %s -> %s\n", config.FormatMB(current.MemoryMB), config.FormatMB(want.MemoryMB))
+	}
+	if gpu != "" {
+		fmt.Printf("  GPU:    -> %s\n", gpu)
 	}
 	if moveHome {
 		fmt.Println(`  /home moves to the data disk: it is copied there while the VM boots,

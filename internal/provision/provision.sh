@@ -28,7 +28,11 @@ apt-get update
 apt-get full-upgrade
 apt-get autoremove --purge
 apt-get install -y build-essential git curl wget unzip zip jq ca-certificates gnupg \
-  python3 python3-venv python3-pip pipx rsync e2fsprogs
+  python3 python3-venv python3-pip pipx rsync e2fsprogs \
+  mesa-utils libegl1 libgl1-mesa-dri
+# The GPU render node (/dev/dri/renderD*, with gpu = "virgl") belongs to the
+# group render; Sessions run as the agent user without a seat.
+usermod -aG render,video $A
 
 # Data disk: /home lives on a disk of its own (the VM's second disk, serial
 # tg-agent-data), so the system disk can be replaced by a new image while the
@@ -236,6 +240,10 @@ cannot reach. These rules hold in every project.
   tools here: Claude Code protects `.claude/`, and no permission rule lifts
   that in non-interactive sessions. Create and change them with Bash instead
   (`mkdir -p`, a heredoc, `sed`, `python3`).
+- OpenGL: `eglinfo -B` shows the renderer. With "virgl" the VM renders on
+  the host's GPU (OpenGL up to 4.6), with "llvmpipe" in software. There is
+  no display: render offscreen, e.g. SDL3 with `SDL_VIDEO_DRIVER=offscreen`
+  or headless Chromium. Xvfb always renders in software.
 - Serena (MCP) gives code intelligence through language servers for TypeScript,
   Python, Go and many more: to find definitions, references or callers, to
   rename a symbol across the project or to replace a function's body, use

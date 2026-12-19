@@ -47,6 +47,9 @@ type VM struct {
 	DataDir      string `toml:"data_dir"`
 	// Autostart makes libvirt start the VM when the Host boots.
 	Autostart bool `toml:"autostart"`
+	// GPU is the VM's GPU: GPUNone (software rendering only) or GPUVirgl
+	// (OpenGL on the Host's GPU through virtio-gpu and VirGL).
+	GPU string `toml:"gpu"`
 }
 
 func Dir() string {
@@ -120,6 +123,7 @@ func (c *Config) applyDefaults() {
 	def(&v.LibvirtURI, "qemu:///system")
 	def(&v.Network, "default")
 	def(&v.OSVariant, DefaultOSVariant)
+	def(&v.GPU, GPUNone)
 	h, _ := os.UserHomeDir()
 	def(&v.DataDir, filepath.Join(h, ".local", "share", "tg-agent"))
 	if strings.HasPrefix(v.DataDir, "~/") {

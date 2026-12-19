@@ -87,3 +87,14 @@ func TestFormatMB(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestCheckGPU(t *testing.T) {
+	for _, ok := range []string{GPUNone, GPUVirgl} {
+		if err := (VM{GPU: ok}).CheckGPU(); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	if err := (VM{GPU: "venus"}).CheckGPU(); err == nil {
+		t.Error("venus accepted")
+	}
+}
