@@ -78,3 +78,9 @@ func TestScriptAddsClaudeTokenProfileLine(t *testing.T) {
 		t.Errorf("provision.sh does not add ClaudeTokenProfileLine:\n%s", ClaudeTokenProfileLine)
 	}
 }
+
+func TestScriptLiftsVirglGLVersion(t *testing.T) {
+	if !strings.Contains(script, "export MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460") {
+		t.Error("provision.sh does not set the Mesa GL version override for login shells")
+	}
+}

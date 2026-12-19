@@ -158,8 +158,12 @@ set -x
 # `playwright install chromium` themselves, into their own writable
 # ~/.cache/ms-playwright, and can update them. Only the system libraries the
 # browsers need are installed here, as root.
+# Mesa's virgl driver reports only OpenGL 4.3 core on the host's GPU,
+# although it has every extension up to 4.6; programs asking for a 4.6
+# context then fail. The override lifts that; llvmpipe reports 4.6 anyway.
 cat >/etc/profile.d/tg-agent.sh <<'EOT'
 export PATH=$PATH:$HOME/go/bin:$HOME/.local/bin
+export MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
 EOT
 npm install -g pnpm playwright
 playwright install-deps chromium
@@ -241,7 +245,8 @@ cannot reach. These rules hold in every project.
   that in non-interactive sessions. Create and change them with Bash instead
   (`mkdir -p`, a heredoc, `sed`, `python3`).
 - OpenGL: `eglinfo -B` shows the renderer. With "virgl" the VM renders on
-  the host's GPU (OpenGL up to 4.6), with "llvmpipe" in software. There is
+  the host's GPU, with "llvmpipe" in software. Login shells set
+  MESA_GL_VERSION_OVERRIDE=4.6 (virgl alone reports only 4.3). There is
   no display: render offscreen, e.g. SDL3 with `SDL_VIDEO_DRIVER=offscreen`
   or headless Chromium. Xvfb always renders in software.
 - Serena (MCP) gives code intelligence through language servers for TypeScript,
