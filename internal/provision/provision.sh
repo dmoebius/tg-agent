@@ -213,6 +213,21 @@ as_agent 'grep -qF "claude/oauth-token" ~/.profile || cat >>~/.profile <<'"'"'EO
 if [ -r ~/.claude/oauth-token ]; then export CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.claude/oauth-token)"; fi
 EOP'
 
+# Swap as a safety net for memory peaks (several Sessions running tests and
+# browsers at once): a file on the system disk, which only grows on the host
+# when pages are actually swapped out. Swappiness is low, so it is used only
+# under pressure; more swap would make the VM crawl under overload instead
+# of the OOM killer ending one process.
+if [ ! -e /swapfile ]; then
+  fallocate -l 8G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+fi
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >>/etc/fstab
+swapon --show=NAME --noheadings | grep -qx /swapfile || swapon /swapfile
+echo 'vm.swappiness = 10' >/etc/sysctl.d/90-tg-agent.conf
+sysctl -q -p /etc/sysctl.d/90-tg-agent.conf
+
 # Instructions for every Session, in Claude's global CLAUDE.md. tg-agent owns
 # only the block between its markers and rewrites it; anything else the user
 # or a Session writes into the file stays.
@@ -256,6 +271,10 @@ cannot reach. These rules hold in every project.
   render under Xvfb, e.g. Godot 4 (its `--headless` draws nothing):
   `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --write-movie out.avi`.
   Long runs load all CPUs of the VM; start them with `nice`.
+- Memory: all Sessions share the VM's memory, and test runners start one
+  worker per CPU by default (each easily 500 MB). Run them with few
+  workers, e.g. Playwright `--workers=2`, Vitest `--maxWorkers=2`,
+  Jest `-w 2`, and do not start several heavy runs at once.
 - Serena (MCP) gives code intelligence through language servers for TypeScript,
   Python, Go and many more: to find definitions, references or callers, to
   rename a symbol across the project or to replace a function's body, use
@@ -318,6 +337,10 @@ ExecStartPre=/usr/local/lib/tg-agent/takopi-clear-stale-lock $H/.takopi/takopi.l
 ExecStart=/bin/bash -lc 'exec takopi'
 Restart=always
 RestartSec=5
+# All Sessions, their test runs and browsers live in this unit. When the
+# kernel kills one process for lack of memory, keep the rest running
+# instead of stopping Takopi and every Session (systemd's default "stop").
+OOMPolicy=continue
 
 [Install]
 WantedBy=multi-user.target

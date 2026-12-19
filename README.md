@@ -85,6 +85,10 @@ VMs created before the data disk existed have only one disk. `tg-agent update` m
 
 Without a terminal `update` does not restart the VM; the move then happens at the next `tg-agent restart`.
 
+### Memory
+
+All Sessions run inside the systemd unit `takopi`, together with their test runs and browsers, and share the VM's memory (`memory_mb`). When it runs out, the kernel's OOM killer ends one process; the unit has `OOMPolicy=continue`, so Takopi and the other Sessions keep running (systemd's default would stop the whole unit). Provisioning also adds an 8 GB swap file on the system disk (`/swapfile`, `vm.swappiness = 10`) as a safety net for peaks; on the Host its disk image grows only when pages are swapped out. The managed `CLAUDE.md` block asks Sessions to run test runners with few workers. Give the VM more memory with `tg-agent update --memory 16G` if Sessions often run heavy tests in parallel.
+
 ### GPU
 
 By default the VM has no GPU and renders OpenGL in software (llvmpipe). With `tg-agent update --gpu virgl` (`gpu = "virgl"` in `[vm]`) it gets a virtio-gpu with 3D acceleration whose OpenGL calls run on the Host's GPU through VirGL; the Host keeps using its GPU as before. Mesa's virgl driver reports only OpenGL 4.3 core although it has every extension up to 4.6, so Provisioning sets `MESA_GL_VERSION_OVERRIDE=4.6` and `MESA_GLSL_VERSION_OVERRIDE=460` for all login shells (Takopi's Sessions too); with that, a game asking for an OpenGL 4.6 context (Baller) renders on the Arc about 15-30 times faster per render pass than in software. There is no display (`egl-headless`): programs render offscreen, e.g. SDL3 with `SDL_VIDEO_DRIVER=offscreen` or headless Chromium. It takes effect when the VM restarts; `update` asks for that. `--gpu none` turns it off again.
