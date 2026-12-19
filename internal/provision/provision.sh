@@ -29,7 +29,8 @@ apt-get full-upgrade
 apt-get autoremove --purge
 apt-get install -y build-essential git curl wget unzip zip jq ca-certificates gnupg \
   python3 python3-venv python3-pip pipx rsync e2fsprogs \
-  mesa-utils libegl1 libgl1-mesa-dri
+  mesa-utils libegl1 libgl1-mesa-dri \
+  mesa-vulkan-drivers vulkan-tools xvfb
 # The GPU render node (/dev/dri/renderD*, with gpu = "virgl") belongs to the
 # group render; Sessions run as the agent user without a seat.
 usermod -aG render,video $A
@@ -248,7 +249,13 @@ cannot reach. These rules hold in every project.
   the host's GPU, with "llvmpipe" in software. Login shells set
   MESA_GL_VERSION_OVERRIDE=4.6 (virgl alone reports only 4.3). There is
   no display: render offscreen, e.g. SDL3 with `SDL_VIDEO_DRIVER=offscreen`
-  or headless Chromium. Xvfb always renders in software.
+  or headless Chromium. Xvfb always renders OpenGL in software.
+- Vulkan runs in software (lavapipe, shown as "llvmpipe" by
+  `vulkaninfo --summary`): slow but correct, enough for screenshots and
+  recordings; measure performance on the host. Programs that need a window
+  render under Xvfb, e.g. Godot 4 (its `--headless` draws nothing):
+  `xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --write-movie out.avi`.
+  Long runs load all CPUs of the VM; start them with `nice`.
 - Serena (MCP) gives code intelligence through language servers for TypeScript,
   Python, Go and many more: to find definitions, references or callers, to
   rename a symbol across the project or to replace a function's body, use
