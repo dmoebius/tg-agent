@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/dmoebius/tg-agent/internal/config"
@@ -39,6 +40,15 @@ func Status(ctx context.Context) error {
 	if st != vm.Missing {
 		printResources(ctx, m, field, usage)
 		field("Autostart", describeAutostart(ctx, m))
+		if next, now, err := m.GPU(ctx); err != nil {
+			field("GPU", "unknown: "+err.Error())
+		} else {
+			renderer := ""
+			if c != nil && now {
+				renderer = c.GPURenderer(ctx)
+			}
+			field("GPU", describeGPU(m.Cfg.VM.GPU, next, now, renderer))
+		}
 	}
 	if w := firewallWarning(ctx, m); w != "" {
 		field("Firewall", w)
@@ -136,6 +146,34 @@ func describeUsage(u vm.FSUsage) string {
 	s := fmt.Sprintf("%s used, %s free (%d %%)", gib(u.Used), gib(u.Avail), pct)
 	if pct >= 90 {
 		s += ", nearly full"
+	}
+	return s
+}
+
+// describeGPU formats the VM's GPU: what it runs with, what it gets at the
+// next boot, what the Config says and the renderer the VM sees.
+func describeGPU(cfg string, next, now bool, renderer string) string {
+	name := func(virgl bool) string {
+		if virgl {
+			return config.GPUVirgl
+		}
+		return config.GPUNone
+	}
+	s := name(now)
+	if !now {
+		s += " (software rendering)"
+	}
+	if next != now {
+		s += fmt.Sprintf(" (%s pending restart)", name(next))
+	}
+	if cfg != name(next) {
+		s += fmt.Sprintf(" (config: %s, run `tg-agent update`)", cfg)
+	}
+	if renderer != "" {
+		s += ", renderer: " + renderer
+		if now && !strings.HasPrefix(renderer, "virgl") {
+			s += "; warning: the VM does not use the host's GPU"
+		}
 	}
 	return s
 }

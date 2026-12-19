@@ -207,22 +207,27 @@ func (m *Manager) create(ctx context.Context) error {
 	if err := os.WriteFile(md, []byte("instance-id: "+config.VMName+"\n"), 0o600); err != nil {
 		return err
 	}
+	if m.Cfg.VM.GPU == config.GPUVirgl {
+		if err := CheckGPUHost(); err != nil {
+			return err
+		}
+	}
 	osVariant := m.osVariant(ctx)
 	fmt.Fprintln(m.Out, "Creating VM ...")
-	_, err = m.run(ctx, "virt-install",
+	args := []string{
 		"--connect", m.Cfg.VM.LibvirtURI,
 		"--name", config.VMName,
 		"--vcpus", fmt.Sprint(m.Cfg.VM.CPUs),
 		"--memory", fmt.Sprint(m.Cfg.VM.MemoryMB),
-		"--disk", "path="+m.disk()+",bus=virtio",
-		"--disk", "path="+m.diskPath(DataDisk)+",bus=virtio,serial="+dataDiskSerial,
+		"--disk", "path=" + m.disk() + ",bus=virtio",
+		"--disk", "path=" + m.diskPath(DataDisk) + ",bus=virtio,serial=" + dataDiskSerial,
 		"--import",
 		"--os-variant", osVariant,
-		"--network", "network="+m.Cfg.VM.Network,
-		"--graphics", "none",
+		"--network", "network=" + m.Cfg.VM.Network,
 		"--noautoconsole",
-		"--cloud-init", "user-data="+ud+",meta-data="+md,
-	)
+		"--cloud-init", "user-data=" + ud + ",meta-data=" + md,
+	}
+	_, err = m.run(ctx, "virt-install", append(args, gpuArgs(m.Cfg.VM.GPU)...)...)
 	return err
 }
 

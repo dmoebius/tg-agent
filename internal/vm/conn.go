@@ -279,3 +279,20 @@ func upload(f provision.File) string {
 	return fmt.Sprintf("sudo install -d -m 700 %[1]s && sudo sh -c 'umask 077 && cat > %[2]s.new && chmod %#[3]o %[2]s.new && mv %[2]s.new %[2]s'",
 		provision.Dir, f.Path, f.Mode)
 }
+
+// GPURenderer returns the OpenGL renderer the VM gets without a display
+// (eglinfo's surfaceless platform), e.g. "virgl (...)" with the Host's GPU or
+// "llvmpipe (...)" for software rendering; empty if unknown.
+func (c *Conn) GPURenderer(ctx context.Context) string {
+	out, _ := c.r.Output(ctx, "eglinfo -B 2>/dev/null")
+	return parseEGLRenderer(out)
+}
+
+func parseEGLRenderer(out string) string {
+	for _, l := range strings.Split(out, "\n") {
+		if k, v, ok := strings.Cut(l, ":"); ok && strings.TrimSpace(k) == "OpenGL core profile renderer" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}

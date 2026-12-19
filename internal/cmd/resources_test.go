@@ -55,3 +55,34 @@ func TestDescribeUsage(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestDescribeGPU(t *testing.T) {
+	for _, tc := range []struct {
+		cfg       string
+		next, now bool
+		renderer  string
+		want      string
+	}{
+		{"none", false, false, "", "none (software rendering)"},
+		{"virgl", true, true, "virgl (Mesa Intel(R) Arc(tm) Graphics (MTL))", "virgl, renderer: virgl (Mesa Intel(R) Arc(tm) Graphics (MTL))"},
+		{"virgl", true, false, "", "none (software rendering) (virgl pending restart)"},
+		{"virgl", false, false, "", "none (software rendering) (config: virgl, run `tg-agent update`)"},
+	} {
+		if got := describeGPU(tc.cfg, tc.next, tc.now, tc.renderer); got != tc.want {
+			t.Errorf("got  %q\nwant %q", got, tc.want)
+		}
+	}
+	if got := describeGPU("virgl", true, true, "llvmpipe (LLVM 22.1.2, 256 bits)"); !strings.Contains(got, "does not use the host's GPU") {
+		t.Errorf("software renderer with virgl not flagged: %q", got)
+	}
+}
+
+func TestUpdateFlagsGPU(t *testing.T) {
+	v, err := UpdateFlags{GPU: "virgl"}.apply(config.VM{GPU: "none"})
+	if err != nil || v.GPU != "virgl" {
+		t.Fatalf("%+v %v", v, err)
+	}
+	if v, _ := (UpdateFlags{}).apply(config.VM{GPU: "virgl"}); v.GPU != "virgl" {
+		t.Errorf("no --gpu changed the config: %+v", v)
+	}
+}

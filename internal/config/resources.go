@@ -23,6 +23,21 @@ const (
 	MinSystemDiskGB     = 20
 )
 
+// Values of VM.GPU.
+const (
+	GPUNone  = "none"
+	GPUVirgl = "virgl"
+)
+
+// CheckGPU validates the GPU setting.
+func (v VM) CheckGPU() error {
+	switch v.GPU {
+	case GPUNone, GPUVirgl:
+		return nil
+	}
+	return fmt.Errorf("gpu = %q: must be %q or %q", v.GPU, GPUNone, GPUVirgl)
+}
+
 // DefaultCPUs is half of the CPUs available to tg-agent on the Host (what
 // nproc reports, honouring CPU affinity), at least 1.
 func DefaultCPUs() int { return max(1, runtime.NumCPU()/2) }

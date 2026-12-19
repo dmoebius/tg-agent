@@ -35,6 +35,14 @@ func Update(ctx context.Context, f UpdateFlags) error {
 	if err := checkResources(v, next.DiskGB); err != nil {
 		return err
 	}
+	if err := v.CheckGPU(); err != nil {
+		return err
+	}
+	if v.GPU == config.GPUVirgl {
+		if err := vm.CheckGPUHost(); err != nil {
+			return err
+		}
+	}
 	// A Config value below the system disk's size is fine (e.g. the single
 	// disk of an older VM), but asking for it explicitly is a mistake.
 	if f.SystemDisk != "" && v.SystemDiskGB < next.SystemDiskGB {
@@ -90,6 +98,20 @@ func Update(ctx context.Context, f UpdateFlags) error {
 	if err := applyAutostart(ctx, m); err != nil {
 		return err
 	}
+	gpuNext, gpuNow, err := m.GPU(ctx)
+	if err != nil {
+		return err
+	}
+	if changed, err := m.SetGPU(ctx, v.GPU); err != nil {
+		return err
+	} else if changed {
+		fmt.Printf("==> set the GPU to %s for the next boot\n", v.GPU)
+		gpuNext = v.GPU == config.GPUVirgl
+	}
+	gpuChange := ""
+	if gpuNow != gpuNext {
+		gpuChange = v.GPU
+	}
 	if err := c.Update(ctx, m.Cfg.Telegram); err != nil {
 		return err
 	}
@@ -97,8 +119,8 @@ func Update(ctx context.Context, f UpdateFlags) error {
 	if err != nil {
 		return err
 	}
-	if !want.SameCPUsMemory(current) || home.Pending {
-		return restartAfterUpdate(ctx, m, current, want, home.Pending)
+	if !want.SameCPUsMemory(current) || home.Pending || gpuChange != "" {
+		return restartAfterUpdate(ctx, m, current, want, home.Pending, gpuChange)
 	}
 	return nil
 }
